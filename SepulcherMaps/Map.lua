@@ -43,6 +43,19 @@ local function windowBounds()
 end
 local function boundedSize(w,h)
     local minW,minH,maxW,maxH=windowBounds()
+    local m=S.map; local viewport=m:GetCanvasContainer()
+    if viewport and viewport.GetSize and m.GetCanvas then
+        local art=m:GetCanvas()
+        if art and art.GetSize then
+            local aw,ah=art:GetSize()
+            local vw,vh=viewport:GetSize()
+            if S.Number(aw) and S.Number(ah) and aw>0 and ah>0 and S.Number(vw) and S.Number(vh) and vw>0 and vh>0 then
+                local cw,ch=m:GetWidth()-vw,m:GetHeight()-vh
+                local fw,fh=S.AspectWindowSize(w,h,minW,minH,maxW,maxH,cw,ch,aw/ah)
+                if fw then return fw,fh end
+            end
+        end
+    end
     return clamp(w,minW,maxW),clamp(h,minH,maxH)
 end
 local function fitCanvas()
@@ -64,7 +77,8 @@ local function layout()
     if not S.db.movable then return end
     m:SetMovable(true); m:SetClampedToScreen(true)
     local size=S.db.size
-    if size and S.Number(size.w) and S.Number(size.h) and size.w>0 and size.h>0 then setWindowSize(size.w,size.h) end
+    if size and S.Number(size.w) and S.Number(size.h) and size.w>0 and size.h>0 then setWindowSize(size.w,size.h)
+    else setWindowSize(m:GetWidth(),m:GetHeight()) end
     local p=S.db.position
     if p and S.Number(p.x) and S.Number(p.y) then
         local r=ratio(); m:ClearAllPoints(); m:SetPoint("CENTER",UIParent,"CENTER",p.x/r,p.y/r)
@@ -93,26 +107,6 @@ local function scheduleFit()
         fitCanvas()
         if S.RefreshWaypoint then S.RefreshWaypoint() end
     end)
-end
-local function coords(x,y) if S.Point(x,y) then return ("%.1f, %.1f"):format(x*100,y*100) end return "--, --" end
-local function refreshCoordinates()
-    if S.Blocked() or not S.map:IsShown() or not S.db.coordinates then return end
-    local id=S.map:GetMapID(); local px,py,cx,cy
-    if not S.Blocked() then
-        px,py=S.Player(id)
-        local m=S.map
-        if m.IsCanvasMouseFocusOrPinFocus and m:IsCanvasMouseFocusOrPinFocus() then cx,cy=S.Cursor(m) end
-    end
-    local label="Player: "..coords(px,py).."    Cursor: "..coords(cx,cy)
-    if S.lastCoords~=label then S.coordText:SetText(label); S.lastCoords=label end
-end
-local function updateTicker()
-    if S.ticker then S.ticker:Cancel(); S.ticker=nil end
-    local show=S.db.coordinates and not (S.InstanceFloorVisible and S.InstanceFloorVisible())
-    S.coordBar:SetShown(show)
-    if not S.Blocked() and S.map:IsShown() and show then
-        refreshCoordinates(); S.ticker=C_Timer.NewTicker(.15,refreshCoordinates)
-    end
 end
 function S.OnShow()
     S.mapOpen=false
@@ -144,7 +138,6 @@ function S.Apply()
         if show and S.RaiseResizeHandle then S.RaiseResizeHandle() end
         S.moveButton:SetShown(show); S.resizeButton:SetShown(show)
     end
-    updateTicker()
     if S.RefreshWaypoint then S.RefreshWaypoint() end
     if S.SyncSettings then S.SyncSettings() end
     if S.RefreshZoneLevels then S.RefreshZoneLevels() end
@@ -226,17 +219,12 @@ function S.InitMap(map)
     end)
     resize:SetScript("OnMouseUp",function(self,button) if button=="LeftButton" then stopResize(self) end end)
     resize:SetScript("OnHide",stopResize)
-    local bar=CreateFrame("Frame",nil,map,"BackdropTemplate"); bar:SetSize(250,20); bar:SetPoint("BOTTOM",canvas,"BOTTOM",0,5); bar:SetFrameLevel(canvas:GetFrameLevel()+15)
-    bar:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=9,insets={left=2,right=2,top=2,bottom=2}})
-    bar:SetBackdropColor(.08,.055,.035,.86); bar:SetBackdropBorderColor(.55,.42,.23,.9)
-    S.coordBar=bar; S.coordText=bar:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); S.coordText:SetPoint("CENTER")
     S.SuspendMap=function()
         generation=generation+1; S.mapOpen=false
-        if S.ticker then S.ticker:Cancel(); S.ticker=nil end
         stopMove(); stopResize(resize)
-        S.toolbar:Hide(); S.moveButton:Hide(); S.resizeButton:Hide(); S.coordBar:Hide()
+        S.toolbar:Hide(); S.moveButton:Hide(); S.resizeButton:Hide()
         if S.settings then S.settings:Hide() end
-        if S.pin then S.pin:Hide() end
+        if S.HideWaypoint then S.HideWaypoint() end
         if S.HideInstanceFloor then S.HideInstanceFloor(true) end
         if S.HideZoneLevels then S.HideZoneLevels() end
         if S.HideTravelPins then S.HideTravelPins() end
@@ -249,13 +237,18 @@ function S.InitMap(map)
     map:HookScript("OnShow",S.OnShow)
     map:HookScript("OnHide",function()
         S.mapOpen=false; generation=generation+1
-        if S.ticker then S.ticker:Cancel(); S.ticker=nil end
+        if S.HideWaypoint then S.HideWaypoint() end
         if S.settings then S.settings:Hide() end
         stopMove(); stopResize(resize)
     end)
     if map.OnMapChanged then hooksecurefunc(map,"OnMapChanged",function() if S.mapOpen and map:IsShown() then scheduleFit() end end) end
     if map.OnCanvasScaleChanged then hooksecurefunc(map,"OnCanvasScaleChanged",function() if S.RefreshWaypoint then S.RefreshWaypoint() end end) end
     if map.OnCanvasSizeChanged then hooksecurefunc(map,"OnCanvasSizeChanged",function() if S.RefreshWaypoint then S.RefreshWaypoint() end end) end
+    if map.UpdateSpacerFrameAnchoring then
+        hooksecurefunc(map,"UpdateSpacerFrameAnchoring",function()
+            if map:IsShown() and not S.Blocked() and minimized() and S.db.movable then setWindowSize(map:GetWidth(),map:GetHeight()) end
+        end)
+    end
     for _,method in ipairs({"Minimize","Maximize"}) do
         if map[method] then hooksecurefunc(map,method,function() layout(); S.Apply(); if map:IsShown() then scheduleFit() end end) end
     end

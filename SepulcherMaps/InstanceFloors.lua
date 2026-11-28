@@ -226,7 +226,9 @@ function S.ShowInstanceFloor(gameID,kind,name)
     else floors=S.SelectInstanceFloor(gameID,kind) end
     if not floors then return false end
     floorList,mapName,instanceID=floors,name or "Dungeon",gameID
-    if showFloor(1) then return true end
+    local index=1
+    if not S.HasInstanceIllustration(gameID,kind) and S.SelectPositionFloor then index=S.SelectPositionFloor(gameID,floors) end
+    if showFloor(index) then return true end
     S.HideInstanceFloor(true)
     return false
 end

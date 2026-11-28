@@ -104,3 +104,10 @@ x,y=S.TravelProject(101,0,.3,.4); assert(near(x,.5) and near(y,.5))
 rectangles["101:100"]={.25,.25,.25,.75}
 assert(not S.TravelProject(101,0,.3,.4))
 print("Continent-to-zone, nested city, parent/child and out-of-bounds marker regression tests passed")
+
+local ax,ay,size,icon,font=S.TravelPinGeometry(1000,600,1,.25,.75)
+assert(ax==250 and ay==-450 and size==32 and icon==26 and font==1)
+local bx,by,s2,i2,f2=S.TravelPinGeometry(1000,600,2,.25,.75)
+assert(bx==ax and by==ay and s2*2==32 and i2*2==26 and f2*2==1)
+assert(not S.TravelPinGeometry(1000,600,0,.25,.75))
+assert(#S.GroupTravelRecords({{x=.1,y=.1},{x=.13,y=.1}},1000,600,36)==1)

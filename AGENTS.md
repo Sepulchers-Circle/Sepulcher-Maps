@@ -101,3 +101,10 @@ Use the Sepulchers Circle guild crest for the organization and the separate cart
 
 ## Manual check cooldown (companion v0.4.4)
 - Shared 60-second cooldown for addon and companion Check buttons after a completed network operation, successful or failed, including the one-shot startup batch. Show remaining seconds, then reenable the buttons without any network action. No periodic checking or auto-retry. Explicit confirmed installations remain available; completion restarts the cooldown. KDE fallback rejects premature checks with the remaining time. Countdown is local to the running process; reopening still performs the normal startup checks. Regression tests cover deadline behavior and ensure the local timer cannot initiate network requests.
+
+## Owner-approved alpha 14 navigation and release policy
+- Prepare and test changes locally; no commits, pushes, version bumps or release triggers without explicit owner approval. Approved alpha releases may be used for in-game verification; do not claim live validation. Push directly to main, no PRs.
+- Prioritize player arrows on exact client-matched dungeon floors or verified static calibration. Never infer restricted positions or draw on uncalibrated illustrations. Prefer the current floor. Krol'dok illustrated alignment remains outstanding.
+- Preserve native map artwork proportions by fitting windowed geometry including quest-log/title chrome; keep custom illustration edge-to-edge. Native fullscreen/Edit Mode unchanged.
+- Native bottom-left coordinates only. One-second waypoint updates while visible; hide route near destination and stop on close/combat/toggle/map changes. Optional ShortestPathForever.API v2 minor 7+ WalkPath, no mandatory dependency or automatic installation. Green verified walking route, gold direct fallback. Standalone obstacle-aware dataset outstanding.
+- Addon travel/entrance icons 26 units, hit area 32, cluster spacing 36; retain native art and no duplicate native pins.

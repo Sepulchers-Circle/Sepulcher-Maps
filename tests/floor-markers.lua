@@ -3,6 +3,7 @@ local secret={}
 issecretvalue=function(v)return v==secret end
 function S.Number(v)return type(v)=="number" and v==v and v>-math.huge and v<math.huge end
 function S.Point(x,y)return S.Number(x) and S.Number(y) and x>=0 and x<=1 and y>=0 and y<=1 end
+assert(loadfile("SepulcherMaps/DungeonPlayerMap.lua"))("SepulcherMaps",S)
 assert(loadfile("SepulcherMaps/FloorMarkers.lua"))("SepulcherMaps",S)
 assert(loadfile("SepulcherMaps/InstanceMinimapData.lua"))("SepulcherMaps",S)
 local floor=S.InstanceMinimapData[3039][1]

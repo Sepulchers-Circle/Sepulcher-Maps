@@ -1,5 +1,5 @@
 local NAME, S = ...
-local defaults = { coordinates = true, smoothZoom = true,
+local defaults = { smoothZoom = true,
     movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true, transportPins = true, entrancePins = true, floorMarkers = true, floorPartyMarkers = false }
 function S.Number(n)
     return (not issecretvalue or not issecretvalue(n)) and type(n) == "number" and n == n and n > -math.huge and n < math.huge
@@ -25,6 +25,7 @@ end
 local function initializeDB()
     if type(SepulcherMapsDB) ~= "table" then SepulcherMapsDB = {} end
     S.db = SepulcherMapsDB
+    S.db.coordinates = nil -- Native bottom-left coordinates only.
     S.db.dungeonArt = nil -- Loading-screen artwork removed at owner request.
     for key, value in pairs(defaults) do
         if type(S.db[key]) ~= type(value) then S.db[key] = value end

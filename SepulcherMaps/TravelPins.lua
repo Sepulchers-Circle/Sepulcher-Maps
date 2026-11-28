@@ -255,11 +255,15 @@ function S.GroupTravelRecords(items,w,h,spacing)
     end
     return groups
 end
+function S.TravelPinGeometry(w,h,z,x,y)
+    if not S.Number(w) or not S.Number(h) or not S.Number(z) or w<=0 or h<=0 or z<=0 or not S.Point(x,y) then return end
+    return w*x,-h*y,32/z,26/z,1/z
+end
 local function acquire(index)
     if pins[index] then return pins[index] end
     local canvas=S.map:GetCanvas()
     local pin=CreateFrame("Button",nil,canvas)
-    pin:SetSize(22,22); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
+    pin:SetSize(32,32); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
     pin:EnableMouse(true)
     pin:RegisterForClicks("LeftButtonUp")
     pin:SetScript("OnClick",function(self,button)
@@ -270,7 +274,7 @@ local function acquire(index)
     end)
     if pin.SetPropagateMouseMotion then pin:SetPropagateMouseMotion(true) end
     local bg=pin:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(); bg:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder"); bg:SetAlpha(.9)
-    local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER"); tex:SetSize(18,18); pin.icon=tex
+    local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER"); tex:SetSize(26,26); pin.icon=tex
     local letter=pin:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); letter:SetPoint("CENTER"); pin.letter=letter
     pin:SetScript("OnEnter",function(self)
         if S.Blocked() or not self.group then return end
@@ -293,7 +297,7 @@ local function paint()
     local canvas=m:GetCanvas(); local z=m:GetCanvasScale()
     local w,h=canvas:GetSize()
     if not S.Number(z) or z<=0 or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then S.HideTravelPins(); return end
-    local groups=S.GroupTravelRecords(records,w*z,h*z,25)
+    local groups=S.GroupTravelRecords(records,w*z,h*z,36)
     for i,g in ipairs(groups) do
         local pin=acquire(i); pin.group=g
         if pin.SetPropagateMouseClicks then
@@ -310,9 +314,11 @@ local function paint()
         else
             pin.letter:SetText(kind=="cluster" and tostring(#g.items) or fallback[kind]); pin.letter:Show()
         end
-        local s=1/z
-        pin:SetScale(s); pin:ClearAllPoints()
-        pin:SetPoint("CENTER",canvas,"TOPLEFT",w*g.x/s,-h*g.y/s)
+        local x,y,size,iconSize,fontScale=S.TravelPinGeometry(w,h,z,g.x,g.y)
+        pin:SetScale(1); pin:SetSize(size,size); pin.icon:SetSize(iconSize,iconSize)
+        pin.letter:SetScale(fontScale)
+        pin:ClearAllPoints()
+        pin:SetPoint("CENTER",canvas,"TOPLEFT",x,y)
         pin:Show()
     end
     for i=#groups+1,#pins do hide(pins[i]) end

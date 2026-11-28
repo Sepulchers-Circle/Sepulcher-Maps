@@ -1,5 +1,5 @@
 local _, S = ...
--- Only the explicitly calibrated, north-up Krol'dok reference is supported.
+-- Exact native artwork matches and the calibrated Krol'dok reference are supported.
 -- Read ordinary C_Map positions directly. Never substitute UnitPosition,
 -- combat logs, subzones, network messages, or any other location proxy.
 local context, timer
@@ -79,7 +79,7 @@ local function renderNative(c)
     -- The frame spans the original public map extent and is clipped to
     -- the calibrated reference. This is ordinary client-side map drawing,
     -- not a request for or a reconstruction of restricted coordinates.
-    if not iconsAllowed(c.floor.positionMap) or not c.paper.SetClipsChildren then return false end
+    if not iconsAllowed(c.positionMap) or not c.paper.SetClipsChildren then return false end
     local w,h=c.paper:GetSize()
     local fw,fh,x,y=S.NativePlayerFrameGeometry(c.calibration,w,h)
     if not fw then return false end
@@ -96,12 +96,12 @@ local function renderNative(c)
         nativePin:ClearAllPoints()
         nativePin:SetPoint("TOPLEFT",c.paper,"TOPLEFT",x,y)
         nativePin:SetSize(fw,fh)
-        if c.nativeMap~=c.floor.positionMap then
-            nativePin:SetUiMapID(c.floor.positionMap)
+        if c.nativeMap~=c.positionMap then
+            nativePin:SetUiMapID(c.positionMap)
             nativePin:ClearUnits()
             nativePin:AddUnit("player","UI-WorldMapArrow",27,27,1,1,1,1,7,true)
             nativePin:FinalizeUnits()
-            c.nativeMap=c.floor.positionMap
+            c.nativeMap=c.positionMap
         end
         nativePin:Show()
     end)
@@ -118,7 +118,6 @@ local function label(c,s)
 end
 local function eligible(c)
     if not c or S.Blocked() or not S.db or not S.db.floorMarkers or not S.map or not S.map:IsShown() or not S.InstanceFloorVisible() then return false end
-    if c.gameID~=3039 or c.floor.positionMap~=2548 then return false end
     local id,kind=S.CurrentInstance()
     return id==c.gameID and kind=="party"
 end
@@ -187,8 +186,13 @@ function S.RefreshFloorMarkers()
         if timer then timer:Cancel(); timer=nil end
         return
     end
+    if not c.positionMap then
+        c.positionMap,c.calibration=S.ResolveFloorPositionMap(c.gameID,c.floor)
+    end
+    if not c.positionMap then hideAll(); label(c,"no matching client position map"); return end
+    if not S.PositionMapIsCurrent(c.gameID,c.positionMap) then hideAll(); label(c,"different floor"); return end
     -- Respect the native map's explicit icon visibility policy.
-    if C_Map and C_Map.GetMapDisplayInfo and not iconsAllowed(c.floor.positionMap) then
+    if C_Map and C_Map.GetMapDisplayInfo and not iconsAllowed(c.positionMap) then
         hideAll(); label(c,"player icons unavailable"); return
     end
     if not c.calibration then c.calibration=S.CalibrateFloor(c.floor) end
@@ -203,7 +207,7 @@ function S.RefreshFloorMarkers()
         end
     else
         hideNative()
-        local x,y=S.ReadFloorUnit(c.floor.positionMap,"player")
+        local x,y=S.ReadFloorUnit(c.positionMap,"player")
         if not x then hideAll(); label(c,"player position unavailable"); return end
         if not place(c,"player",x,y) then hideAll(); label(c,"position outside reference"); return end
     end
@@ -213,7 +217,7 @@ function S.RefreshFloorMarkers()
         -- Only visible, connected group members; never query proxies for
         -- absent/restricted players or infer a position from their actions.
         if S.db.floorPartyMarkers==true and call(UnitIsVisible,unit)==true and call(UnitIsConnected,unit)==true then
-            local a,b=S.ReadFloorUnit(c.floor.positionMap,unit)
+            local a,b=S.ReadFloorUnit(c.positionMap,unit)
             if a and place(c,unit,a,b) then count=count+1
             elseif pool[unit] then hide(pool[unit]) end
         elseif pool[unit] then hide(pool[unit]) end
@@ -225,7 +229,7 @@ function S.StartFloorMarkers(paper,status,gameID,floor,base)
     S.StopFloorMarkers()
     context={paper=paper,status=status,gameID=gameID,floor=floor,base=base}
     S.RefreshFloorMarkers()
-    if eligible(context) and C_Timer and C_Timer.NewTicker then
+    if eligible(context) and context.positionMap and C_Timer and C_Timer.NewTicker then
         timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers)
     end
 end
@@ -237,7 +241,7 @@ function S.SyncFloorMarkers()
         label(c,"positions unavailable")
     else
         S.RefreshFloorMarkers()
-        if not timer and eligible(c) and C_Timer and C_Timer.NewTicker then timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers) end
+        if not timer and eligible(c) and c.positionMap and C_Timer and C_Timer.NewTicker then timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers) end
     end
 end
 
