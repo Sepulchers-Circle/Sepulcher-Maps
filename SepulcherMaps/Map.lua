@@ -108,6 +108,7 @@ function S.OnShow()
     if S.EditActive() then S.SuspendMap(); return end
     layout(); S.OpenPlayerDungeon(S.map); S.Apply(); scheduleFit()
     S.mapOpen=true
+    if S.RefreshDungeonArt then S.RefreshDungeonArt(true) end
 end
 function S.Apply()
     if not S.map then return end
@@ -130,6 +131,7 @@ function S.Apply()
     updateTicker()
     if S.RefreshWaypoint then S.RefreshWaypoint() end
     if S.SyncSettings then S.SyncSettings() end
+    if S.RefreshDungeonArt then S.RefreshDungeonArt() end
 end
 function S.InitMap(map)
     S.map=map; S.baseWidth=map:GetWidth(); S.baseHeight=map:GetHeight(); S.baseZoom=map:GetCanvasContainer().mouseWheelZoomMode or MAP_CANVAS_MOUSE_WHEEL_ZOOM_BEHAVIOR_FULL
@@ -137,7 +139,7 @@ function S.InitMap(map)
     S.baseAlpha=canvas:GetAlpha()
     S.InstallWheel(map)
     S.InstallDungeonNavigation(map)
-    local toolbar=CreateFrame("Frame",nil,map); toolbar:SetSize(54,24); toolbar:SetPoint("TOPRIGHT",canvas,"TOPRIGHT",-8,-8); toolbar:SetFrameLevel(canvas:GetFrameLevel()+20)
+    local toolbar=CreateFrame("Frame",nil,map); toolbar:SetSize(96,24); toolbar:SetPoint("TOPRIGHT",canvas,"TOPRIGHT",-8,-8); toolbar:SetFrameLevel(canvas:GetFrameLevel()+20)
     S.toolbar=toolbar
     local settings=S.Button(toolbar,"*",26); settings:SetPoint("RIGHT"); S.settingsButton=settings
     tooltip(settings,"Sepulcher Maps","Open map settings.")
@@ -193,6 +195,7 @@ function S.InitMap(map)
         S.toolbar:Hide(); S.moveButton:Hide(); S.resizeButton:Hide(); S.coordBar:Hide()
         if S.settings then S.settings:Hide() end
         if S.pin then S.pin:Hide() end
+        if S.HideDungeonArt then S.HideDungeonArt() end
         if not S.Combat() then
             S.RemoveZoomExtension(canvas)
             if S.baseZoom and map.SetMouseWheelZoomMode then map:SetMouseWheelZoomMode(S.baseZoom) end

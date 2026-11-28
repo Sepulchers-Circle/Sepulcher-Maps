@@ -8,7 +8,7 @@ function S.InitSettings()
     local title=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); title:SetPoint("TOPLEFT",12,-12); title:SetText("Sepulcher Maps")
     local close=S.Button(panel,"X",24); close:SetPoint("TOPRIGHT",-7,-7); close:SetScript("OnClick",function() panel:Hide() end)
     local checks={}
-    local labels={{"coordinates","Player and cursor coordinates"},{"smoothZoom","Fast cursor zoom"},{"movable","Move and resize window"},{"waypoints","Personal waypoints"}}
+    local labels={{"coordinates","Player and cursor coordinates"},{"smoothZoom","Fast cursor zoom"},{"movable","Move and resize window"},{"waypoints","Personal waypoints"},{"dungeonArt","Dungeon artwork"}}
     for i,entry in ipairs(labels) do
         local key,label=entry[1],entry[2]
         local check=CreateFrame("CheckButton",nil,panel,"UICheckButtonTemplate"); check:SetSize(24,24); check:SetPoint("TOPLEFT",9,-32-(i-1)*27)
@@ -32,7 +32,7 @@ function S.InitSettings()
         if S.Blocked() then return end
         S.db.size,S.db.position=nil,nil; S.ResetLayout()
     end)
-    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.0-alpha.5  |  Forever")
+    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.1-alpha.1  |  Forever")
     local updateTitle=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); updateTitle:SetPoint("TOPLEFT",12,-237); updateTitle:SetText("Update Companion")
     local updateText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); updateText:SetPoint("TOPLEFT",12,-255); updateText:SetWidth(218); updateText:SetJustifyH("LEFT"); updateText:SetWordWrap(true)
     local checked=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); checked:SetPoint("TOPLEFT",12,-303); checked:SetWidth(218); checked:SetJustifyH("LEFT")

@@ -27,3 +27,5 @@ Register a repository and its unique addon folder in [addon-catalog.json](addon-
 
 ## Verification
 The initial CI setup is not proof that the first release exists. Confirm both release tags/assets and live updating in the installed companion. Separately test the addon in WoW Forever, especially zoom and native Edit Mode, and the companion in CachyOS/KDE. Keep release notes honest about remaining issues.
+
+When only Maps changes, retain the current companion's pinned `bootstrapVersion` and build its embedded ZIP from that published Maps tag; do not republish its existing version. When intentionally releasing a new companion version, update `bootstrapVersion` to the desired Maps version.
