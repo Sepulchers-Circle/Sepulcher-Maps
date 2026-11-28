@@ -1,0 +1,93 @@
+name: Build and publish Sepulchers Circle
+on:
+  push:
+    branches: [main]
+    paths:
+      - release-request.json
+      - source-bootstrap.zip
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: sepulcher-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      ready: ${{ steps.source.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare source
+        id: source
+        run: |
+          if [ -f source-bootstrap.zip ]; then
+            python3 scripts/import-bootstrap.py
+          fi
+          if [ ! -f go.mod ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Waiting for the initial source import." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v5
+        if: steps.source.outputs.ready == 'true'
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Validate and build
+        if: steps.source.outputs.ready == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.1
+          python3 scripts/build-release.py
+      - uses: actions/upload-artifact@v4
+        if: steps.source.outputs.ready == 'true'
+        with:
+          name: release-assets
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.source.outputs.ready == 'true' && github.event_name != 'pull_request'
+        with:
+          name: verified-source
+          path: |
+            *.go
+            go.mod
+            gui.py
+            SepulcherMaps/
+            CATALOG.md
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: needs.build.outputs.ready == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: dist
+      - name: Import verified initial sources into main
+        if: hashFiles('source-bootstrap.zip') != ''
+        run: |
+          python3 scripts/import-bootstrap.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.go' go.mod gui.py SepulcherMaps CATALOG.md
+          git rm source-bootstrap.zip
+          git commit -m "Import verified addon and companion source"
+          git push origin HEAD:main
+      - name: Publish requested releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 scripts/publish-release.py
