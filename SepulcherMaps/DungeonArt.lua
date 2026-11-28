@@ -52,6 +52,9 @@ function S.FindDungeonArt(uiMapID, allowCurrent)
     local ok, _, kind, _, _, _, _, _, gameID = pcall(GetInstanceInfo)
     if not ok or not safe(kind) or kind ~= "party" or not S.Number(gameID) then return end
     local success, best = pcall(C_Map.GetBestMapForUnit,"player")
+    if (not success or not S.Number(best) or best <= 0) and MapUtil and MapUtil.GetDisplayableMapForPlayer then
+        success,best=pcall(MapUtil.GetDisplayableMapForPlayer)
+    end
     if success and S.Number(best) and best == uiMapID then return byID[gameID] end
 end
 local prefix = "Interface/Glues/LoadingScreens/"
@@ -90,7 +93,7 @@ function S.ArtFit(width,height,aspect)
     return w,w/aspect
 end
 local frame, image, caption, button, entry, file, aspect, quality
-local lastMap, lastAllow, lastEnabled
+local lastMap, lastAllow, lastEnabled, fallbackMap
 local function clearPreview()
     if frame then frame:Hide(); image:SetTexture(nil); caption:SetText("") end
 end
@@ -117,12 +120,13 @@ end
 function S.RefreshDungeonArt(allowCurrent)
     if not button then return end
     local m=S.map
-    if not S.db.dungeonArt or S.Blocked() or not m:IsShown() then S.HideDungeonArt(); return end
     local id=m:GetMapID()
-    if not S.Number(id) then S.HideDungeonArt(); return end
-    -- Preserve the current-instance fallback only until the next navigation.
-    -- Resize/settings refreshes never perform repeated file probes.
-    if allowCurrent==nil then allowCurrent=lastMap==id and lastAllow or false end
+    if not S.Number(id) then fallbackMap=nil; S.HideDungeonArt(); return end
+    if allowCurrent==true then fallbackMap=id elseif allowCurrent==false then fallbackMap=nil end
+    if not S.db.dungeonArt or S.Blocked() or not m:IsShown() then S.HideDungeonArt(); return end
+    -- Preserve the current-instance fallback through settings and Edit Mode,
+    -- but never through map navigation or closing the map.
+    allowCurrent=fallbackMap==id
     if lastMap==id and lastAllow==allowCurrent and lastEnabled then fit(); return end
     S.HideDungeonArt(); lastMap,lastAllow,lastEnabled=id,allowCurrent,true
     entry=S.FindDungeonArt(id,allowCurrent)
@@ -147,7 +151,7 @@ function S.InitDungeonArt()
     caption:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",6,6); caption:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-6,6)
     caption:SetJustifyH("CENTER")
     frame:Hide()
-    m:HookScript("OnHide",S.HideDungeonArt)
+    m:HookScript("OnHide",function() fallbackMap=nil; S.HideDungeonArt() end)
     if m.OnMapChanged then hooksecurefunc(m,"OnMapChanged",function() S.RefreshDungeonArt(false) end) end
     if m.OnCanvasSizeChanged then hooksecurefunc(m,"OnCanvasSizeChanged",fit) end
 end

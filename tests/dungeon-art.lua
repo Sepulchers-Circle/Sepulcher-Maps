@@ -16,6 +16,10 @@ GetInstanceInfo=function()return "Ragefire Chasm","party",nil,nil,nil,nil,nil,38
 assert(S.FindDungeonArt(2,true).id==389)
 assert(not S.FindDungeonArt(2,false))
 assert(not S.FindDungeonArt(4,true))
+C_Map.GetBestMapForUnit=function()return nil end
+MapUtil={GetDisplayableMapForPlayer=function()return 2 end}
+assert(S.FindDungeonArt(2,true).id==389)
+assert(not S.FindDungeonArt(2,false))
 GetInstanceInfo=function()return "Raid","raid",nil,nil,nil,nil,nil,389 end
 assert(not S.FindDungeonArt(2,true))
 local e=S.FindDungeonArt(1)
