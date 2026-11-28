@@ -1,0 +1,170 @@
+local _, S = ...
+-- Only the explicitly calibrated, north-up Krol'dok reference is supported.
+-- Read ordinary C_Map positions directly. Never substitute UnitPosition,
+-- combat logs, subzones, network messages, or any other location proxy.
+local context, timer
+local pool={}
+local function safe(v) return not issecretvalue or not issecretvalue(v) end
+local function call(fn,...)
+    if type(fn)~="function" then return end
+    local ok,a,b=pcall(fn,...)
+    if ok and safe(a) and safe(b) then return a,b end
+end
+local function point(p)
+    if not safe(p) or not p then return end
+    local x,y=call(p.GetXY,p)
+    if S.Point(x,y) then return x,y end
+end
+function S.ReadFloorUnit(mapID,unit)
+    if not C_Map or not S.Number(mapID) then return end
+    -- No fallback to another API or map when the direct position is absent.
+    local p=call(C_Map.GetPlayerMapPosition,mapID,unit)
+    return point(p)
+end
+-- Calibrate only STATIC published map corners; no live position is passed
+-- to the world-coordinate API. Confirm the exact returned UI map, and
+-- north-up axis alignment before allowing any crop-relative display.
+function S.CalibrateFloor(floor)
+    if type(floor)~="table" or floor.positionMap~=2548 or not C_Map or not CreateVector2D then return end
+    local b=floor.northBounds
+    if type(b)~="table" or #b~=4 then return end
+    for i=1,4 do if not S.Number(b[i]) then return end end
+    if b[3]<=b[1] or b[4]<=b[2] then return end
+    local c=call(C_Map.GetWorldPosFromMapPos,2548,CreateVector2D(.5,.5))
+    if not S.Number(c) then return end
+    local function corner(n,w)
+        local id,p=call(C_Map.GetMapPosFromWorldPos,c,CreateVector2D(n,w),2548)
+        if not S.Number(id) or id~=2548 then return end
+        return point(p)
+    end
+    local l,t=corner(b[3],b[4])
+    local r,d=corner(b[1],b[2])
+    local x,y=corner(b[3],b[2])
+    local u,v=corner(b[1],b[4])
+    if not S.Point(l,t) or not S.Point(r,d) or not S.Point(x,y) or not S.Point(u,v) then return end
+    if r-l<.001 or d-t<.001 or math.abs(x-r)>.0001 or math.abs(y-t)>.0001 or math.abs(u-l)>.0001 or math.abs(v-d)>.0001 then return end
+    return {l,t,r,d}
+end
+function S.ProjectFloorMarker(c,x,y)
+    if type(c)~="table" or not S.Point(x,y) then return end
+    local u,v=(x-c[1])/(c[3]-c[1]),(y-c[2])/(c[4]-c[2])
+    if S.Point(u,v) then return u,v end
+end
+local function hide(pin)
+    if GameTooltip and GameTooltip:IsOwned(pin) then GameTooltip:Hide() end
+    pin:Hide(); pin.unit=nil
+end
+local function hideAll()
+    for _,pin in pairs(pool) do hide(pin) end
+end
+function S.StopFloorMarkers()
+    if timer then timer:Cancel(); timer=nil end
+    hideAll(); context=nil
+end
+local function label(c,s)
+    local text=c.base.." · "..s
+    if c.last~=text then c.status:SetText(text); c.last=text end
+end
+local function eligible(c)
+    if not c or S.Blocked() or not S.db or not S.db.floorMarkers or not S.map or not S.map:IsShown() or not S.InstanceFloorVisible() then return false end
+    if c.gameID~=3039 or c.floor.positionMap~=2548 then return false end
+    local id,kind=S.CurrentInstance()
+    return id==c.gameID and kind=="party"
+end
+local function acquire(c,unit)
+    local pin=pool[unit]
+    if pin then return pin end
+    pin=CreateFrame("Frame",nil,c.paper)
+    pin:SetSize(unit=="player" and 20 or 14,unit=="player" and 20 or 14)
+    pin:SetFrameLevel(c.paper:GetFrameLevel()+5)
+    pin:EnableMouse(true)
+    if pin.SetPropagateMouseClicks then pin:SetPropagateMouseClicks(true) end
+    if pin.SetPropagateMouseMotion then pin:SetPropagateMouseMotion(true) end
+    local tex=pin:CreateTexture(nil,"OVERLAY")
+    tex:SetAllPoints()
+    tex:SetTexture("Interface\\Minimap\\POIIcons")
+    -- Use the same native group dot texture for both types if facing is
+    -- not exposed. Distinguish the player by size and a gold tint.
+    tex:SetTexture("Interface\\Minimap\\UI-Minimap-Party")
+    pin.icon=tex
+    pin:SetScript("OnEnter",function(self)
+        if S.Blocked() or not self.unit then return end
+        local name=call(UnitName,self.unit)
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        GameTooltip:SetText(type(name)=="string" and name or (self.unit=="player" and "You" or "Party member"))
+        GameTooltip:Show()
+    end)
+    pin:SetScript("OnLeave",function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+    pool[unit]=pin; return pin
+end
+local function place(c,unit,x,y)
+    local u,v=S.ProjectFloorMarker(c.calibration,x,y)
+    if not u then if pool[unit] then hide(pool[unit]) end; return false end
+    local w,h=c.paper:GetSize()
+    if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
+    local pin=acquire(c,unit)
+    pin.unit=unit
+    pin:ClearAllPoints(); pin:SetPoint("CENTER",c.paper,"TOPLEFT",u*w,-v*h)
+    if unit=="player" then
+        local facing=call(GetPlayerFacing)
+        if S.Number(facing) and pin.icon.SetRotation then
+            pin.icon:SetTexture("Interface\\Minimap\\MinimapArrow"); pin.icon:SetRotation(facing)
+            pin.icon:SetVertexColor(1,.9,.45)
+        else
+            pin.icon:SetTexture("Interface\\Minimap\\UI-Minimap-Party")
+            if pin.icon.SetRotation then pin.icon:SetRotation(0) end
+            pin.icon:SetVertexColor(1,.85,.3)
+        end
+    else
+        local _,class=call(UnitClass,unit)
+        local color=type(class)=="string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if color then pin.icon:SetVertexColor(color.r,color.g,color.b)
+        else pin.icon:SetVertexColor(.3,.75,1) end
+    end
+    pin:Show(); return true
+end
+function S.RefreshFloorMarkers()
+    local c=context
+    if not eligible(c) then
+        hideAll()
+        if c then label(c,"positions unavailable") end
+        if timer then timer:Cancel(); timer=nil end
+        return
+    end
+    local x,y=S.ReadFloorUnit(c.floor.positionMap,"player")
+    if not x then hideAll(); label(c,"positions unavailable"); return end
+    if not c.calibration then c.calibration=S.CalibrateFloor(c.floor) end
+    if not c.calibration then hideAll(); label(c,"map calibration unavailable"); return end
+    if not place(c,"player",x,y) then hideAll(); label(c,"position outside reference"); return end
+    local count=0
+    for i=1,4 do
+        local unit="party"..i
+        -- Only visible, connected group members; never query proxies for
+        -- absent/restricted players or infer a position from their actions.
+        if call(UnitIsVisible,unit)==true and call(UnitIsConnected,unit)==true then
+            local a,b=S.ReadFloorUnit(c.floor.positionMap,unit)
+            if a and place(c,unit,a,b) then count=count+1
+            elseif pool[unit] then hide(pool[unit]) end
+        elseif pool[unit] then hide(pool[unit]) end
+    end
+    label(c,("you + %d party"):format(count))
+end
+function S.StartFloorMarkers(paper,status,gameID,floor,base)
+    S.StopFloorMarkers()
+    context={paper=paper,status=status,gameID=gameID,floor=floor,base=base}
+    S.RefreshFloorMarkers()
+    if eligible(context) and C_Timer and C_Timer.NewTicker then
+        timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers)
+    end
+end
+function S.SyncFloorMarkers()
+    local c=context
+    if not c then return end
+    if not eligible(c) then
+        hideAll(); if timer then timer:Cancel(); timer=nil end
+        label(c,"positions unavailable")
+    elseif not timer then
+        S.RefreshFloorMarkers()
+        if C_Timer and C_Timer.NewTicker then timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers) end
+    end
+end

@@ -1,0 +1,65 @@
+local S={}
+local secret={}
+issecretvalue=function(v)return v==secret end
+function S.Number(v)return type(v)=="number" and v==v and v>-math.huge and v<math.huge end
+function S.Point(x,y)return S.Number(x) and S.Number(y) and x>=0 and x<=1 and y>=0 and y<=1 end
+assert(loadfile("SepulcherMaps/FloorMarkers.lua"))("SepulcherMaps",S)
+assert(loadfile("SepulcherMaps/InstanceMinimapData.lua"))("SepulcherMaps",S)
+local floor=S.InstanceMinimapData[3039][1]
+CreateVector2D=function(x,y)return {GetXY=function()return x,y end}end
+local b=floor.northBounds
+local p=CreateVector2D(.5,.5)
+local player,party=p,CreateVector2D(.45,.45)
+local reads=0
+C_Map={
+ GetWorldPosFromMapPos=function(id,v)return 0,v end,
+ GetMapPosFromWorldPos=function(c,v,id)local n,w=v:GetXY();return id,CreateVector2D(.25+.5*(b[4]-w)/(b[4]-b[2]),.25+.5*(b[3]-n)/(b[3]-b[1])) end,
+ GetPlayerMapPosition=function(id,u)reads=reads+1;assert(id==2548);if u=="player" then return player elseif u=="party1" then return party end end
+}
+local c=S.CalibrateFloor(floor)
+assert(c and c[1]==.25 and c[4]==.75)
+local x,y=S.ProjectFloorMarker(c,.5,.5);assert(x==.5 and y==.5)
+assert(not S.ProjectFloorMarker(c,.1,.1))
+assert(not S.ReadFloorUnit(2548,"party2"))
+player=secret;assert(not S.ReadFloorUnit(2548,"player"));player=p
+local original=C_Map.GetMapPosFromWorldPos
+C_Map.GetMapPosFromWorldPos=function(c,v,id)return 1415,p end
+assert(not S.CalibrateFloor(floor));C_Map.GetMapPosFromWorldPos=original
+assert(not S.CalibrateFloor(S.InstanceMinimapData[3065][1]))
+local frames={}
+local function widget()
+ local w={shown=false}
+ for _,k in ipairs({"SetSize","SetFrameLevel","EnableMouse","SetPropagateMouseClicks","SetPropagateMouseMotion","SetAllPoints","SetTexture","SetRotation","SetVertexColor","SetScript","ClearAllPoints","SetPoint"}) do w[k]=function()end end
+ function w:Show()self.shown=true end
+ function w:Hide()self.shown=false end
+ function w:GetFrameLevel()return 1 end
+ function w:GetSize()return 600,400 end
+ function w:CreateTexture()return widget()end
+ function w:SetText(t)self.text=t end
+ return w
+end
+CreateFrame=function()local w=widget();frames[#frames+1]=w;return w end
+local blocked,visible,inside=false,true,3039
+S.Blocked=function()return blocked end
+S.db={floorMarkers=true}
+S.map={IsShown=function()return visible end}
+S.InstanceFloorVisible=function()return visible end
+S.CurrentInstance=function()return inside,"party" end
+UnitIsVisible=function(u)return u=="party1" end
+UnitIsConnected=UnitIsVisible
+UnitClass=function()return "Mage","MAGE" end
+UnitName=function()return "Test" end
+local tick
+C_Timer={NewTicker=function(_,fn)tick={fn=fn,cancelled=false,Cancel=function(self)self.cancelled=true end};return tick end}
+local paper,status=widget(),widget()
+S.StartFloorMarkers(paper,status,3039,floor,"Reference")
+assert(#frames==2 and frames[1].shown and frames[2].shown and status.text=="Reference · you + 1 party")
+party=nil;tick.fn();assert(frames[1].shown and not frames[2].shown)
+player=nil;tick.fn();assert(not frames[1].shown and status.text=="Reference · positions unavailable")
+player=p;tick.fn();assert(frames[1].shown)
+blocked=true;tick.fn();assert(tick.cancelled and not frames[1].shown)
+blocked=false;S.SyncFloorMarkers();assert(not tick.cancelled and frames[1].shown)
+S.db.floorMarkers=false;S.SyncFloorMarkers();assert(tick.cancelled and not frames[1].shown)
+S.db.floorMarkers=true;inside=36;local oldReads=reads;S.StartFloorMarkers(paper,status,3039,floor,"Reference");assert(reads==oldReads)
+inside=3039;S.StartFloorMarkers(paper,status,3039,floor,"Reference");S.StopFloorMarkers();assert(tick.cancelled and not frames[1].shown)
+print("Public position, crop calibration, nil/secret rejection, party cleanup and timer guards passed")

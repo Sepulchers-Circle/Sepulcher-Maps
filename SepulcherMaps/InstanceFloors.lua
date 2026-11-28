@@ -1,6 +1,6 @@
 local _, S = ...
 local panel, viewport, paper, title, status, prev, nextFloor, close, tiles
-local floorList, floorIndex, mapName
+local floorList, floorIndex, mapName, instanceID
 local fitScale, zoom, drag
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
@@ -49,9 +49,10 @@ function S.HideInstanceFloor(silent)
     if not panel then return end
     local was=panel:IsShown()
     stopDrag()
+    if S.StopFloorMarkers then S.StopFloorMarkers() end
     panel:Hide()
     for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
-    floorList,floorIndex,mapName=nil,nil,nil
+    floorList,floorIndex,mapName,instanceID=nil,nil,nil,nil
     if was and not silent and S.map:IsShown() and not S.Blocked() then S.Apply() end
 end
 local function scrollTo(x,y)
@@ -84,6 +85,7 @@ local function layout(reset)
         end
     end
     if reset then scrollTo(0,0) else scrollTo(viewport:GetHorizontalScroll(),viewport:GetVerticalScroll()) end
+    if S.RefreshFloorMarkers then S.RefreshFloorMarkers() end
 end
 local function showFloor(index)
     if S.Blocked() or not floorList or not floorList[index] then return false end
@@ -115,16 +117,19 @@ local function showFloor(index)
     end
     floorIndex=index
     title:SetText(mapName)
-    status:SetText((floor.tiles and "Minimap reference %d/%d · no live location" or "Reference map %d/%d · no live location · legacy layout may differ"):format(index,#floorList))
+    if S.StopFloorMarkers then S.StopFloorMarkers() end
+    local base=(floor.tiles and "Minimap reference %d/%d" or "Reference map %d/%d"):format(index,#floorList)
+    status:SetText(base.." · positions unavailable")
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     panel:Show(); layout(true)
+    if S.StartFloorMarkers then S.StartFloorMarkers(paper,status,instanceID,floor,base) end
     return true
 end
 function S.ShowInstanceFloor(gameID,kind,name)
     if S.Blocked() or not S.map:IsShown() or not S.db.instanceFloors then return false end
     local floors=S.SelectInstanceFloor(gameID,kind)
     if not floors then return false end
-    floorList,mapName=floors,name or "Dungeon"
+    floorList,mapName,instanceID=floors,name or "Dungeon",gameID
     if showFloor(1) then return true end
     S.HideInstanceFloor(true)
     return false
