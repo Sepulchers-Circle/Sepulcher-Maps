@@ -32,7 +32,7 @@ function S.InitSettings()
         if S.Blocked() then return end
         S.db.size,S.db.position=nil,nil; S.ResetLayout()
     end)
-    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.3-alpha.12  |  Forever")
+    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.3-alpha.13  |  Forever")
     local updateTitle=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); updateTitle:SetPoint("TOPLEFT",12,-372); updateTitle:SetText("Update Companion")
     local updateText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); updateText:SetPoint("TOPLEFT",12,-390); updateText:SetWidth(218); updateText:SetJustifyH("LEFT"); updateText:SetWordWrap(true)
     local checked=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); checked:SetPoint("TOPLEFT",12,-438); checked:SetWidth(218); checked:SetJustifyH("LEFT")
@@ -50,7 +50,7 @@ function S.InitSettings()
         if S.Blocked() then return end
         local now=GetServerTime and GetServerTime() or time()
         SepulcherMapsUpdateRequest=action..":"..tostring(math.floor(now))
-        updateText:SetText(action=="install" and "Update requested. Log out, close WoW, then run the companion." or "Check requested. /reload saves it; run the companion or use watch mode.")
+        updateText:SetText(action=="install" and "Update requested. Log out, close WoW, then run the companion." or "Check requested. /reload saves it; open the companion or click Check for updates.")
         S.Print("Request saved on logout or /reload. The companion handles GitHub access.")
     end
     checkUpdate:SetScript("OnClick",function() request("check") end)

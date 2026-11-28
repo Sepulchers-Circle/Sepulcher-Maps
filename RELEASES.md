@@ -35,3 +35,6 @@ After publishing both requested products, CI regenerates `release-index.json` fr
 
 ## Companion v0.4.2 monitoring
 Optional monitoring now checks every 30 minutes, or 60 minutes after failure, only while the GUI is open. The former SavedVariables modification-time trigger is removed; queued requests are read during the next check. CLI watch uses the same periodic cadence. Manual checks and startup checks remain available. Indexed repositories use the raw verified release index rather than the anonymous REST feed.
+
+## Companion v0.4.3 — startup/manual only
+Supersedes v0.4.2 monitoring: the checkbox, periodic scheduler and CLI watch option are removed. Startup performs one check for configured addons and one for the companion; subsequent checks or updates are explicit actions only. No retry timers or folder/channel-change polling. In-game queued requests are visible on the next permitted check. Maps alpha 13 only corrects the old in-game watch-mode instruction.

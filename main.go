@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -553,7 +552,6 @@ func run(reader *bufio.Reader) error {
 	path := flag.String("addons", "", "WoW Forever Interface/AddOns directory")
 	channel := flag.String("channel", "", "stable or development (includes alpha/beta)")
 	only := flag.Bool("check", false, "check only, never replace addon files")
-	watch := flag.Bool("watch", false, "refresh status every 30 minutes (60 after failure); never install")
 	launch := flag.String("launch", "", "optional game or launcher executable to start after check")
 	flag.Bool("no-pause", false, "do not pause on exit")
 	flag.Parse()
@@ -599,31 +597,6 @@ func run(reader *bufio.Reader) error {
 	}
 	f.Close()
 	defer os.Remove(lock)
-	if *watch {
-		fmt.Println("Watching for releases every 30 minutes (60 after failure). Ctrl+C to exit. No addon packages will be installed.")
-		stop := make(chan os.Signal, 1)
-		signal.Notify(stop, os.Interrupt)
-		defer signal.Stop(stop)
-		tick := time.NewTicker(time.Minute)
-		defer tick.Stop()
-		var last time.Time
-		var failed bool
-		for {
-			if watchDue(time.Now(), last, failed) {
-				e = check(c, false, reader)
-				failed = e != nil
-				if failed {
-					fmt.Println("Check failed:", e)
-				}
-				last = time.Now()
-			}
-			select {
-			case <-stop:
-				return nil
-			case <-tick.C:
-			}
-		}
-	}
 	if e = check(c, !*only, reader); e != nil {
 		return e
 	}
@@ -679,7 +652,7 @@ func main() {
 		}
 		return
 	}
-	fmt.Println(name, "v0.3.0")
+	fmt.Println(name, "v"+companionVersion)
 	fmt.Println(strings.Repeat("-", 48))
 	reader := bufio.NewReader(os.Stdin)
 	e := run(reader)
@@ -695,9 +668,3 @@ func main() {
 	}
 }
 
-// Scheduled checks never trigger merely because a SavedVariables file changes.
-func watchDue(now, last time.Time, failed bool) bool {
-	interval := 30*time.Minute
-	if failed { interval = time.Hour }
-	return last.IsZero() || now.Sub(last) >= interval
-}
