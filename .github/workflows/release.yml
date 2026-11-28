@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - release-request.json
+      - 'tests/**'
       - SepulcherMaps/KroldokIllustrated.blp
       - .github/workflows/release.yml
   workflow_dispatch:
