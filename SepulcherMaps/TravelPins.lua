@@ -32,6 +32,34 @@ function S.TravelProject(id,continent,x,y,sourceMap)
     if sourceMap then
         if not S.Point(x,y) then return end
         if id==sourceMap then return x,y end
+        -- City/zone-local landmarks must not depend on the client's world-
+        -- position APIs. Walk only the actual public parent hierarchy.
+        local current=sourceMap
+        local u,v=x,y
+        local seen={[current]=true}
+        for _=1,12 do
+            local inf=invoke(C_Map.GetMapInfo,current)
+            local parent=type(inf)=="table" and inf.parentMapID
+            if not S.Number(parent) or parent<=0 or seen[parent] then break end
+            local a,b=rectProject(current,parent,u,v)
+            if not S.Point(a,b) then break end
+            if parent==id then return a,b end
+            seen[parent]=true; current,u,v=parent,a,b
+        end
+        -- A direct rectangle is also valid for a public ancestor when
+        -- intermediate rectangles are absent (e.g. city on continent).
+        current=sourceMap; seen={[current]=true}
+        for _=1,12 do
+            local inf=invoke(C_Map.GetMapInfo,current)
+            local parent=type(inf)=="table" and inf.parentMapID
+            if not S.Number(parent) or parent<=0 or seen[parent] then break end
+            if parent==id then
+                local a,b=rectProject(sourceMap,id,x,y)
+                if S.Point(a,b) then return a,b end
+                break
+            end
+            seen[parent]=true; current=parent
+        end
         local c,p=invoke(C_Map.GetWorldPosFromMapPos,sourceMap,CreateVector2D(x,y))
         if not S.Number(c) or not p then return end
         local target=ty==1 and continentMaps[c] or id
@@ -63,18 +91,69 @@ function S.HideTravelPins()
     for _,p in ipairs(pins) do hide(p) end
     cachedMap,cachedSettings=nil,nil; records={}
 end
-local function add(kind,x,y,title,detail)
-    if S.Point(x,y) then records[#records+1]={kind=kind,x=x,y=y,title=title,detail=detail} end
+local function add(kind,x,y,title,detail,dungeons)
+    if S.Point(x,y) then records[#records+1]={kind=kind,x=x,y=y,title=title,detail=detail,dungeons=dungeons} end
 end
-local function nativeNearby(map,x,y)
-    if not map.EnumeratePinsByTemplate then return false end
+local nativeHooks=setmetatable({}, {__mode="k"})
+local function journal(id)
+    return C_EncounterJournal and invoke(C_EncounterJournal.GetInstanceForGameMap,id)
+end
+local function nativeEntrance(map,entries)
+    -- Never suppress a dungeon simply because some unrelated marker is nearby.
+    -- Match the journal identity of a single dungeon, not distance.
+    if #entries~=1 or not map.EnumeratePinsByTemplate then return false end
+    local j=journal(entries[1][1])
+    if not S.Number(j) or j<=0 then return false end
     for pin in map:EnumeratePinsByTemplate("DungeonEntrancePinTemplate") do
-        if pin:IsShown() and pin.GetPosition then
-            local a,b=invoke(pin.GetPosition,pin)
-            if S.Point(a,b) and (x-a)^2+(y-b)^2<.0004 then return true end
+        if pin:IsShown() and S.Number(pin.journalInstanceID) and pin.journalInstanceID==j and type(pin.OnMouseClickAction)=="function" then
+            if not nativeHooks[pin] then
+                local ok=pcall(hooksecurefunc,pin,"OnMouseClickAction",function(self,button)
+                    if button~="LeftButton" or S.Blocked() or not S.db.entrancePins or not S.map:IsShown() or not self:IsShown() then return end
+                    -- Native pins are pooled: resolve their current journal
+                    -- identity instead of capturing the initial dungeon.
+                    local gameID,name,raid=S.DungeonFromJournal(self.journalInstanceID)
+                    if gameID then S.OpenDungeonFromEntrance(gameID,raid,name) end
+                end)
+                if ok then nativeHooks[pin]=true end
+            end
+            if nativeHooks[pin] then return true end
         end
     end
     return false
+end
+function S.TravelDungeonChoices(group)
+    local result,seen={},{}
+    for _,record in ipairs(group.items or {}) do
+        for _,d in ipairs(record.dungeons or {}) do
+            if not seen[d[2]] then seen[d[2]]=true; result[#result+1]=d end
+        end
+    end
+    return result
+end
+function S.OpenTravelGroup(group,owner)
+    if S.Blocked() or not S.db.entrancePins or not S.map:IsShown() or S.InstanceFloorVisible() then return end
+    local list=S.TravelDungeonChoices(group)
+    if #list==0 then return end
+    local function open(d)
+        if not S.Blocked() and S.db.entrancePins and S.map:IsShown() and not S.InstanceFloorVisible() then
+            S.OpenDungeonFromEntrance(d[1],d[3],d[2])
+        end
+    end
+    if #list==1 then open(list[1]); return end
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        local origin=S.map:GetMapID()
+        MenuUtil.CreateContextMenu(owner,function(_,root)
+            root:CreateTitle("Choose a dungeon")
+            for _,d in ipairs(list) do
+                local choice=d
+                root:CreateButton(d[2],function()
+                    if S.map:GetMapID()==origin then open(choice) end
+                end)
+            end
+        end)
+    else
+        S.Print("Several dungeons share this marker; zoom in to separate nearby entrances.")
+    end
 end
 local function collect(id)
     records={}
@@ -87,13 +166,13 @@ local function collect(id)
     if S.db.entrancePins then
         for _,v in ipairs(S.TravelInstances) do
             local x,y=S.TravelProject(id,v[1],v[2],v[3],v.map)
-            if x and not nativeNearby(S.map,x,y) then
+            if x and not nativeEntrance(S.map,v[4]) then
                 local list,raid={},true
                 for _,d in ipairs(v[4]) do
                     if not d[3] then raid=false end
                     list[#list+1]=d[2]..(d[3] and " (raid)" or " (dungeon)")
                 end
-                add(raid and "raid" or "dungeon",x,y,list[1],(#list>1 and table.concat(list,"\n").."\n" or "").."Reference entrance area; exact portal may differ.")
+                add(raid and "raid" or "dungeon",x,y,list[1],(#list>1 and table.concat(list,"\n").."\n" or "").."Reference entrance area; exact portal may differ.",v[4])
             end
         end
     end
@@ -118,7 +197,13 @@ local function acquire(index)
     local pin=CreateFrame("Button",nil,canvas)
     pin:SetSize(22,22); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
     pin:EnableMouse(true)
-    if pin.SetPropagateMouseClicks then pin:SetPropagateMouseClicks(true) end
+    pin:RegisterForClicks("LeftButtonUp")
+    pin:SetScript("OnClick",function(self,button)
+        if button=="LeftButton" and self.group then
+            if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+            S.OpenTravelGroup(self.group,self)
+        end
+    end)
     if pin.SetPropagateMouseMotion then pin:SetPropagateMouseMotion(true) end
     local bg=pin:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(); bg:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder"); bg:SetAlpha(.9)
     local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER"); tex:SetSize(18,18); pin.icon=tex
@@ -131,6 +216,7 @@ local function acquire(index)
             GameTooltip:AddLine(r.title,1,.82,.35,true)
             for line in r.detail:gmatch("[^\n]+") do GameTooltip:AddLine(line,.95,.95,.95,true) end
         end
+        if #S.TravelDungeonChoices(self.group)>0 then GameTooltip:AddLine("Left-click: open dungeon map",.9,.82,.52) end
         GameTooltip:Show()
     end)
     pin:SetScript("OnLeave",function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
@@ -146,6 +232,11 @@ local function paint()
     local groups=S.GroupTravelRecords(records,w*z,h*z,25)
     for i,g in ipairs(groups) do
         local pin=acquire(i); pin.group=g
+        if pin.SetPropagateMouseClicks then
+            -- Transport-only pins remain passive; dungeon clicks must not
+            -- also navigate the underlying outdoor canvas.
+            pin:SetPropagateMouseClicks(#S.TravelDungeonChoices(g)==0)
+        end
         local kind=#g.items>1 and "cluster" or g.items[1].kind
         pin.icon:SetTexture(nil); pin.icon:Hide(); pin.letter:Hide()
         local atlas=atlases[kind]

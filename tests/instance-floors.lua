@@ -101,3 +101,21 @@ S.map:Show()
 blocked=true; assert(not S.ShowInstanceFloor(36,"party","The Deadmines")); blocked=false
 S.db.instanceFloors=false; assert(not S.ShowInstanceFloor(36,"party","The Deadmines"))
 print("Static map opening, texture cleanup, zoom reset, right-click and native navigation lifecycle passed")
+
+-- Journal map identity is not the game instance ID.
+S.db.instanceFloors=true
+C_EncounterJournal={GetInstanceForGameMap=function(id)return id==36 and 42 or nil end}
+EJ_GetInstanceInfo=function(j) return "Deadmines","",nil,nil,nil,nil,11,nil,nil,36,nil,false end
+assert(S.FindNativeDungeon(36)==11)
+assert(not S.FindNativeDungeon(2959))
+EJ_GetInstanceInfo=function(j)return "Other","",nil,nil,nil,nil,11,nil,nil,189,nil,false end
+assert(not S.FindNativeDungeon(36))
+EJ_GetInstanceInfo=function(j)return "Deadmines","",nil,nil,nil,nil,10,nil,nil,36,nil,false end
+assert(not S.FindNativeDungeon(36))
+local opened
+S.ShowInstanceFloor=function(id,kind,name)opened=id;return id==36 end
+S.Print=function(msg)end
+S.map:Show()
+assert(S.OpenDungeonFromEntrance(36,false,"Deadmines") and opened==36)
+assert(not S.OpenDungeonFromEntrance(2959,false,"City of Dalaran"))
+print("Journal map identity and click-to-reference fallback passed")
