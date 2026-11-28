@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - release-request.json
+      - SepulcherMaps/KroldokIllustrated.tga
       - .github/workflows/release.yml
   workflow_dispatch:
   pull_request:

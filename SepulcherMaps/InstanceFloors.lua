@@ -2,6 +2,9 @@ local _, S = ...
 local panel, viewport, paper, title, status, prev, nextFloor, close, tiles
 local floorList, floorIndex, mapName, instanceID
 local fitScale, zoom, drag
+local illustration, illustrationButton, illustrated
+local ILLUSTRATION_PATH="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.tga"
+local ILLUSTRATION_UV=789/1024
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
 local W,H,TILE=1002,668,256
@@ -51,6 +54,8 @@ function S.HideInstanceFloor(silent)
     stopDrag()
     if S.StopFloorMarkers then S.StopFloorMarkers() end
     panel:Hide()
+    illustrated=false
+    if illustration then illustration:Hide(); illustration:SetTexture(nil) end
     for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
     floorList,floorIndex,mapName,instanceID=nil,nil,nil,nil
     if was and not silent and S.map:IsShown() and not S.Blocked() then S.Apply() end
@@ -70,6 +75,10 @@ local function layout(reset)
     local floor=floorList and floorList[floorIndex]
     if not floor then return end
     local list=floor.tiles or floor
+    if illustrated and illustration then
+        illustration:ClearAllPoints(); illustration:SetPoint("CENTER",paper,"CENTER")
+        illustration:SetSize(H/ILLUSTRATION_UV*s,H*s)
+    end
     for i=1,#list do
         local t=tiles[i]
         t:ClearAllPoints()
@@ -94,6 +103,8 @@ local function showFloor(index)
         return false
     end
     stopDrag()
+    illustrated=false
+    if illustration then illustration:Hide(); illustration:SetTexture(nil) end
     local floor=floorList[index]
     local list=floor.tiles or floor
     for i=#tiles+1,#list do tiles[i]=paper:CreateTexture(nil,"ARTWORK") end
@@ -117,12 +128,39 @@ local function showFloor(index)
     end
     floorIndex=index
     title:SetText(mapName)
+    if illustrationButton then
+        illustrationButton:SetText("Illustration")
+        if instanceID==3039 then illustrationButton:Show() else illustrationButton:Hide() end
+    end
     if S.StopFloorMarkers then S.StopFloorMarkers() end
     local base=(floor.tiles and "Minimap reference %d/%d" or "Reference map %d/%d"):format(index,#floorList)
     status:SetText(base.." · positions unavailable")
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     panel:Show(); layout(true)
     if S.StartFloorMarkers then S.StartFloorMarkers(paper,status,instanceID,floor,base) end
+    return true
+end
+-- The generated illustration is a visual reference, not a calibrated
+-- replacement. No live markers or position reads while it is displayed.
+function S.ToggleInstanceIllustration()
+    if S.Blocked() or not S.InstanceFloorVisible() or instanceID~=3039 or not floorIndex then return false end
+    if illustrated then return showFloor(floorIndex) end
+    if not illustration then illustration=paper:CreateTexture(nil,"ARTWORK",nil,7) end
+    local ok,result=pcall(illustration.SetTexture,illustration,ILLUSTRATION_PATH)
+    if not ok or not safe(result) or result~=true then
+        illustration:Hide(); illustration:SetTexture(nil)
+        S.Print("Krol'dok illustration unavailable; keeping native reference.")
+        return false
+    end
+    local success=pcall(illustration.SetTexCoord,illustration,0,1,0,ILLUSTRATION_UV)
+    if not success then illustration:Hide(); illustration:SetTexture(nil); return false end
+    stopDrag()
+    if S.StopFloorMarkers then S.StopFloorMarkers() end
+    for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
+    illustrated=true
+    illustrationButton:SetText("Reference")
+    status:SetText("Illustrated reference · not position-calibrated")
+    illustration:Show(); layout(true)
     return true
 end
 function S.ShowInstanceFloor(gameID,kind,name)
@@ -146,10 +184,12 @@ function S.InitInstanceFloors()
     panel:SetBackdropColor(.095,.075,.052,1); panel:SetBackdropBorderColor(.65,.48,.24,1)
     panel:EnableMouse(true)
     title=panel:CreateFontString(nil,"OVERLAY","GameFontNormal")
-    title:SetPoint("TOPLEFT",10,-9); title:SetPoint("RIGHT",panel,"RIGHT",-90,0)
+    title:SetPoint("TOPLEFT",10,-9); title:SetPoint("RIGHT",panel,"RIGHT",-178,0)
     title:SetJustifyH("LEFT")
     close=S.Button(panel,"Zone map",78); close:SetPoint("TOPRIGHT",-6,-4)
     close:SetScript("OnClick",function() if not S.Blocked() then S.HideInstanceFloor() end end)
+    illustrationButton=S.Button(panel,"Illustration",82); illustrationButton:SetPoint("RIGHT",close,"LEFT",-3,0)
+    illustrationButton:SetScript("OnClick",S.ToggleInstanceIllustration); illustrationButton:Hide()
     viewport=CreateFrame("ScrollFrame",nil,panel)
     viewport:SetPoint("TOPLEFT",7,-30); viewport:SetPoint("BOTTOMRIGHT",-7,30)
     viewport:EnableMouse(true); viewport:EnableMouseWheel(true)

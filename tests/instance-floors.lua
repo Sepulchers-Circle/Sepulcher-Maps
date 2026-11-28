@@ -153,3 +153,28 @@ C_UIFileAsset.IsKnownFile=function()return true end
 C_UIFileAsset.IsLooseFile=function()return true end
 assert(not S.SelectInstanceFloor(3039,"party"))
 print("Nine Forever minimap references, lazy pool and missing asset fail-closed tests passed")
+
+-- The illustration is only an optional reference. Check the exact asset path,
+-- marker stop, native restoration, and clean failure when the asset is absent.
+C_UIFileAsset.IsLooseFile=function()return false end
+local oldCount=#textures
+local stops,starts=0,0
+S.StopFloorMarkers=function()stops=stops+1 end
+S.StartFloorMarkers=function()starts=starts+1 end
+assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
+local baseline=stops
+local s0=starts
+assert(S.ToggleInstanceIllustration())
+assert(stops==baseline+1 and starts==s0)
+local art=textures[#textures]
+assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.tga" and art.shown)
+assert(S.ToggleInstanceIllustration())
+assert(starts==s0+1 and not art.shown and not art.texture)
+local original=art.SetTexture
+art.SetTexture=function(self,v)if v then return false end;return original(self,v) end
+assert(not S.ToggleInstanceIllustration() and S.InstanceFloorVisible())
+art.SetTexture=original
+assert(S.ToggleInstanceIllustration())
+S.HideInstanceFloor(true)
+assert(not art.shown and not art.texture and not S.InstanceFloorVisible())
+print("Illustration mode, no marker tracking, restoration and missing texture fail-safe passed")
