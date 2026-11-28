@@ -16,3 +16,9 @@ assert "on(check,'clicked',lambda *_:begin())" in src
 assert "on(cc,'clicked',lambda *_:companion_begin())" in src
 assert "if action in ('check', 'install'):" in src
 print("Startup/manual-only GUI checks; no periodic or folder-change polling")
+
+# KDE fallback startup must remain outside its interactive menu loop.
+kde = funcs['kdialog_fallback']
+loops = [n for n in kde.body if isinstance(n, ast.While)]
+assert len(loops) == 1
+assert any(isinstance(n, ast.Try) for n in kde.body[:kde.body.index(loops[0])])

@@ -100,7 +100,11 @@ def kdialog_fallback():
         state = 'Choose a valid game folder, then check for updates.'
     try:
         code, out = companion_action()
-        m = re.search(r'^Companion version: (.+)
+        m = re.search(r'^Companion version: (.+)$', out, re.M)
+        state += '\nCompanion: ' + ('check failed' if code else ('v'+m[1] if m else 'no release published'))
+    except OSError:
+        state += '\nCompanion check failed'
+    while True:
         result = dialog('--menu', f'Sepulcher Maps\nInstalled: {installed(path) if path else "Not configured"}\nChannel: {channel}\n{state}',
                         'folder', 'Choose WoW Forever folder', 'check', 'Check for updates', 'install', 'Install / update',
                         'channel', 'Change release channel', 'companion', 'Check / update companion', 'exit', 'Exit')
