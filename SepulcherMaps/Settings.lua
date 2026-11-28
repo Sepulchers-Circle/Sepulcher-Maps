@@ -2,7 +2,7 @@ local _, S = ...
 function S.InitSettings()
     local panel=CreateFrame("Frame",nil,S.map,"BackdropTemplate")
     panel:SetSize(242,434); panel:SetPoint("TOPRIGHT",S.toolbar,"BOTTOMRIGHT",0,-4)
-    panel:SetFrameLevel(S.toolbar:GetFrameLevel()+10); panel:EnableMouse(true)
+    panel:SetFrameLevel(math.max(S.toolbar:GetFrameLevel()+10,S.instanceFloorPanel and S.instanceFloorPanel:GetFrameLevel()+10 or 0)); panel:EnableMouse(true)
     panel:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=14,insets={left=3,right=3,top=3,bottom=3}})
     panel:SetBackdropColor(.09,.065,.04,.98); panel:SetBackdropBorderColor(.67,.51,.29,1)
     local title=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); title:SetPoint("TOPLEFT",12,-12); title:SetText("Sepulcher Maps")

@@ -218,7 +218,7 @@ function S.InitMap(map)
         if S.settings then S.settings:Hide() end
         stopMove(); stopResize(resize)
     end)
-    if map.OnMapChanged then hooksecurefunc(map,"OnMapChanged",function() if S.mapOpen and map:IsShown() then if S.HideInstanceFloor then S.HideInstanceFloor(true) end; scheduleFit() end end) end
+    if map.OnMapChanged then hooksecurefunc(map,"OnMapChanged",function() if S.mapOpen and map:IsShown() then scheduleFit() end end) end
     if map.OnCanvasScaleChanged then hooksecurefunc(map,"OnCanvasScaleChanged",function() if S.RefreshWaypoint then S.RefreshWaypoint() end end) end
     if map.OnCanvasSizeChanged then hooksecurefunc(map,"OnCanvasSizeChanged",function() if S.RefreshWaypoint then S.RefreshWaypoint() end end) end
     for _,method in ipairs({"Minimize","Maximize"}) do

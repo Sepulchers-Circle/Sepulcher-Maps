@@ -20,7 +20,7 @@ function S.NativeFloorAvailable(floor)
     return true
 end
 function S.SelectInstanceFloor(gameID,kind)
-    if kind~="party" or not S.Number(gameID) then return end
+    if not safe(kind) or kind~="party" or not S.Number(gameID) then return end
     local floors=S.InstanceFloorData[gameID]
     if not floors then return end
     -- Only probe the entrance/reference floor automatically. No scanning
@@ -101,6 +101,7 @@ function S.InitInstanceFloors()
     panel:SetPoint("TOPLEFT",canvas,"TOPLEFT",4,-34)
     panel:SetPoint("BOTTOMRIGHT",canvas,"BOTTOMRIGHT",-4,4)
     panel:SetFrameLevel(canvas:GetFrameLevel()+1000)
+    S.instanceFloorPanel=panel
     panel:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=12})
     panel:SetBackdropColor(.095,.075,.052,1); panel:SetBackdropBorderColor(.65,.48,.24,1)
     panel:EnableMouse(true)
@@ -121,7 +122,7 @@ function S.InitInstanceFloors()
     nextFloor:SetScript("OnClick",function() if floorIndex then showFloor(floorIndex+1) end end)
     status=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     status:SetPoint("LEFT",nextFloor,"RIGHT",5,0); status:SetPoint("RIGHT",panel,"RIGHT",-6,0)
-    status:SetJustifyH("LEFT")
+    status:SetJustifyH("LEFT"); status:SetWordWrap(false)
     viewport:SetScript("OnMouseWheel",function(self,delta)
         if S.Blocked() or not fitScale or not S.db.smoothZoom or not S.Number(delta) then return end
         local old=zoom or 1
@@ -154,5 +155,5 @@ function S.InitInstanceFloors()
     panel:HookScript("OnHide",stopDrag)
     panel:Hide()
     m:HookScript("OnHide",function() S.HideInstanceFloor(true) end)
-    if m.OnMapChanged then hooksecurefunc(m,"OnMapChanged",function() S.HideInstanceFloor(true) end) end
+    if m.OnMapChanged then hooksecurefunc(m,"OnMapChanged",function() S.HideInstanceFloor() end) end
 end
