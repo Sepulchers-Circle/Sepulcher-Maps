@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "repository": "Sepulchers-Circle/Sepulcher-Maps",
+  "releases": [
+    {
+      "tag_name": "companion-v0.4.0",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "Sepulchers-Circle-Update-Companion-v0.4.0-Linux-x64",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/companion-v0.4.0/Sepulchers-Circle-Update-Companion-v0.4.0-Linux-x64",
+          "digest": "sha256:2f3935782ad35e56f05901db2cd3c0a129bac71075141ae8ae795be5b05c193f",
+          "size": 5804184
+        }
+      ]
+    },
+    {
+      "tag_name": "companion-v0.4.1",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "Sepulchers-Circle-Update-Companion-v0.4.1-Linux-x64",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/companion-v0.4.1/Sepulchers-Circle-Update-Companion-v0.4.1-Linux-x64",
+          "digest": "sha256:ae659458126d72f97fe69585b564ccac9f83e716676aaf960af84961ac307241",
+          "size": 5812376
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.0-alpha.5",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.0-alpha.5.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.0-alpha.5/SepulcherMaps-v0.1.0-alpha.5.zip",
+          "digest": "sha256:541eb266732b8da2854445bd2b78db249aa327417742ba921b10529e72ca3063",
+          "size": 12109
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.1-alpha.1",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.1-alpha.1.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.1-alpha.1/SepulcherMaps-v0.1.1-alpha.1.zip",
+          "digest": "sha256:07043ddcb02790ea31b914717b5c855c96bd149f870506bf3e192944901bf08d",
+          "size": 15752
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.2-alpha.1",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.2-alpha.1.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.2-alpha.1/SepulcherMaps-v0.1.2-alpha.1.zip",
+          "digest": "sha256:e13322c38164bfbe54306d58c85d79c5c1e2296c4ce7a47ee1ece5232ea0ab1b",
+          "size": 16774
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.2-alpha.2",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.2-alpha.2.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.2-alpha.2/SepulcherMaps-v0.1.2-alpha.2.zip",
+          "digest": "sha256:71dd2cf6193249a3b2f12fea282255053ca87a77ae384ff52fb88cadc7358a23",
+          "size": 23198
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.2-alpha.3",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.2-alpha.3.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.2-alpha.3/SepulcherMaps-v0.1.2-alpha.3.zip",
+          "digest": "sha256:9e78f431b0b4a06523698c1f16bca5ab88fdb1da404ad7f9b8ffb10959127cd7",
+          "size": 19597
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.1",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.1.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.1/SepulcherMaps-v0.1.3-alpha.1.zip",
+          "digest": "sha256:7224f3fdc12ad9bdb2a43d117436f4e931306f2b42cfd3113b61dd02544dd17a",
+          "size": 25762
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.10",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.10.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.10/SepulcherMaps-v0.1.3-alpha.10.zip",
+          "digest": "sha256:30a391456b808156ec4b876fc7d97cf982b9cfc7ce7acd6f852ced9091bc9517",
+          "size": 523787
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.11",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.11.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.11/SepulcherMaps-v0.1.3-alpha.11.zip",
+          "digest": "sha256:096ea3cb5318eebcfa47af08bc7f989daef4c0925aa0d73cf2191d562ae24383",
+          "size": 523829
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.2",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.2.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.2/SepulcherMaps-v0.1.3-alpha.2.zip",
+          "digest": "sha256:9d95cc418c8a2829eedfa66e7305c9bb846cbc1adc839e3028f20c0696a64b47",
+          "size": 27475
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.3",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.3.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.3/SepulcherMaps-v0.1.3-alpha.3.zip",
+          "digest": "sha256:ddf54b1476ecbf4483fd66c801acd0e78b32fc7a03e90b1215d3def7d02acb64",
+          "size": 28068
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.4",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.4.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.4/SepulcherMaps-v0.1.3-alpha.4.zip",
+          "digest": "sha256:98aa8c6f86b28f801129f1b4c51a4e80e2ad5316015a552bb5b1ad7965ce602c",
+          "size": 34444
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.5",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.5.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.5/SepulcherMaps-v0.1.3-alpha.5.zip",
+          "digest": "sha256:b853c0ecab1b59767edf9a0c0cebf711da917268735626ff05217b6ceb892087",
+          "size": 37049
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.6",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.6.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.6/SepulcherMaps-v0.1.3-alpha.6.zip",
+          "digest": "sha256:54949fd40c80e4d5cc6112a9c3bfc2c97acdcffd3d008e26fc3fdf78259f5274",
+          "size": 521328
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.7",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.7.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.7/SepulcherMaps-v0.1.3-alpha.7.zip",
+          "digest": "sha256:1c07d9b6bdb24364dc2820bef08abb9245951d06b6cebcf34d84032d5b8aa03f",
+          "size": 522011
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.8",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.8.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.8/SepulcherMaps-v0.1.3-alpha.8.zip",
+          "digest": "sha256:26f9a22f9a446ee5ec8be790cdb45e59bbe1be23f01c7cdc4fda005ca2efe8fb",
+          "size": 522737
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.1.3-alpha.9",
+      "draft": false,
+      "prerelease": true,
+      "assets": [
+        {
+          "name": "SepulcherMaps-v0.1.3-alpha.9.zip",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/v0.1.3-alpha.9/SepulcherMaps-v0.1.3-alpha.9.zip",
+          "digest": "sha256:f245b0c5702515beea4c9d2b9ce3a634ce698088f4e1e3ba9982f292be0010a6",
+          "size": 523173
+        }
+      ]
+    }
+  ]
+}
