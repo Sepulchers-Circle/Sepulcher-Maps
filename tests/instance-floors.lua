@@ -41,7 +41,7 @@ print("Dungeon selection, public native asset validation, and missing/mismatched
 local allowIllustration=false
 local function widget()
     local w={shown=true,width=600,height=400,h=0,v=0,scripts={},hooks={}}
-    local methods={"SetPoint","ClearAllPoints","SetFrameLevel","SetBackdrop","SetBackdropColor","SetBackdropBorderColor","EnableMouse","EnableMouseWheel","SetJustifyH","SetWordWrap","SetTexCoord","SetDrawLayer","SetScrollChild"}
+    local methods={"SetPoint","ClearAllPoints","SetFrameLevel","SetBackdrop","SetBackdropColor","SetBackdropBorderColor","EnableMouse","EnableMouseWheel","SetJustifyH","SetWordWrap","SetTexCoord","SetDrawLayer","SetScrollChild","SetAllPoints","SetVertexColor"}
     for _,m in ipairs(methods) do w[m]=function()end end
     function w:SetPoint(...)self.point={...} end
     function w:SetScrollChild(child)self.child=child end
@@ -65,7 +65,7 @@ local function widget()
     function w:Show()self.shown=true end
     function w:Hide()self.shown=false; if self.hooks.OnHide then self.hooks.OnHide(self) end end
     function w:IsShown()return self.shown end
-    function w:CreateTexture()local t=widget(); textures[#textures+1]=t; return t end
+    function w:CreateTexture(_,layer)local t=widget(); if layer~="BACKGROUND" then textures[#textures+1]=t else self.parchment=t end; return t end
     function w:CreateFontString()return widget()end
     return w
 end
@@ -82,9 +82,13 @@ S.db={instanceFloors=true,smoothZoom=true}
 local applied=0
 S.Apply=function()applied=applied+1 end
 C_UIFileAsset.IsKnownFile=function()return true end
+S.toolbar=widget(); S.toolbar.level=20
+function S.toolbar:GetFrameLevel()return self.level end
+function S.toolbar:SetFrameLevel(v)self.level=v end
 S.InitInstanceFloors()
+assert(S.instanceFloorPanel.parchment.texture=="Interface\\QuestFrame\\QuestBG")
 assert(S.ShowInstanceFloor(36,"party","The Deadmines"))
-assert(S.InstanceFloorVisible() and textures[1].texture==449591)
+assert(S.InstanceFloorVisible() and textures[1].texture==449591 and S.toolbar.level>20)
 assert(textures[4].width>0 and textures[12].height>0)
 GetCursorPosition=function()return 300,200 end
 viewport.scripts.OnMouseWheel(viewport,1)
@@ -93,7 +97,7 @@ IsShiftKeyDown=function()return false end
 IsControlKeyDown=IsShiftKeyDown
 IsAltKeyDown=IsShiftKeyDown
 viewport.scripts.OnMouseUp(viewport,"RightButton")
-assert(not S.InstanceFloorVisible() and not textures[1].texture and applied==1)
+assert(not S.InstanceFloorVisible() and not textures[1].texture and applied==1 and S.toolbar.level==20)
 assert(S.ShowInstanceFloor(36,"party","The Deadmines"))
 assert(viewport.h==0 and viewport.v==0)
 S.map.mapChanged()

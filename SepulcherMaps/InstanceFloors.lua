@@ -3,6 +3,18 @@ local panel, viewport, scrollChild, paper, title, status, prev, nextFloor, close
 local floorList, floorIndex, mapName, instanceID
 local fitScale, zoom, drag, geometry
 local illustration, illustrationButton, illustrated
+local toolbarLevel
+local function showPanel()
+    panel:Show()
+    if S.toolbar then
+        if not toolbarLevel then toolbarLevel=S.toolbar:GetFrameLevel() end
+        S.toolbar:SetFrameLevel(panel:GetFrameLevel()+20)
+    end
+end
+local function restoreToolbar()
+    if toolbarLevel and S.toolbar then S.toolbar:SetFrameLevel(toolbarLevel) end
+    toolbarLevel=nil
+end
 local ILLUSTRATION_PATH="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp"
 local ILLUSTRATION_UV=789/1024
 local ILLUSTRATION_W,ILLUSTRATION_H=1024,789
@@ -58,6 +70,7 @@ function S.HideInstanceFloor(silent)
     stopDrag()
     if S.StopFloorMarkers then S.StopFloorMarkers() end
     panel:Hide()
+    restoreToolbar()
     illustrated=false
     if illustration then illustration:Hide(); illustration:SetTexture(nil) end
     for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
@@ -143,8 +156,9 @@ local function showIllustration(index)
     title:SetText(mapName)
     illustrationButton:SetText("Reference"); illustrationButton:Show()
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
+    if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
     status:SetText("Illustrated reference · not position-calibrated")
-    illustration:Show(); panel:Show(); layout(true)
+    illustration:Show(); showPanel(); layout(true)
     return true
 end
 showFloor=function(index,referenceOnly)
@@ -188,7 +202,8 @@ showFloor=function(index,referenceOnly)
     local base=(floor.tiles and "Minimap reference %d/%d" or "Reference map %d/%d"):format(index,#floorList)
     status:SetText(base.." · positions unavailable")
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
-    panel:Show(); layout(true)
+    if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
+    showPanel(); layout(true)
     if S.StartFloorMarkers then S.StartFloorMarkers(paper,status,instanceID,floor,base) end
     return true
 end
@@ -217,36 +232,56 @@ end
 function S.InitInstanceFloors()
     local m=S.map; local canvas=m:GetCanvasContainer()
     panel=CreateFrame("Frame",nil,m,"BackdropTemplate")
-    -- Only cover the art canvas, never the quest log, title bar or toolbar.
-    panel:SetPoint("TOPLEFT",canvas,"TOPLEFT",4,-34)
-    panel:SetPoint("BOTTOMRIGHT",canvas,"BOTTOMRIGHT",-4,4)
+    -- Occupy exactly the native map canvas. No inset panel or reserved
+    -- header/footer rows; the quest log remains outside these anchors.
+    panel:SetPoint("TOPLEFT",canvas,"TOPLEFT",0,0)
+    panel:SetPoint("BOTTOMRIGHT",canvas,"BOTTOMRIGHT",0,0)
     panel:SetFrameLevel(canvas:GetFrameLevel()+1000)
     S.instanceFloorPanel=panel
-    panel:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=12})
-    panel:SetBackdropColor(.095,.075,.052,1); panel:SetBackdropBorderColor(.65,.48,.24,1)
+    panel:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8"})
+    panel:SetBackdropColor(.62,.43,.23,1)
+    -- Real parchment from the running client's unrestricted UI. A warm
+    -- opaque base remains if the texture is unavailable; never expose
+    -- the unrelated outdoor map underneath or invent missing terrain.
+    local parchment=panel:CreateTexture(nil,"BACKGROUND")
+    parchment:SetAllPoints(panel)
+    local ok,loaded=pcall(parchment.SetTexture,parchment,"Interface\\QuestFrame\\QuestBG")
+    if ok and safe(loaded) and loaded==true then
+        parchment:SetTexCoord(0,.586,0,.65)
+        parchment:SetVertexColor(.83,.72,.55,1)
+    else parchment:Hide() end
     panel:EnableMouse(true)
-    title=panel:CreateFontString(nil,"OVERLAY","GameFontNormal")
-    title:SetPoint("TOPLEFT",10,-9); title:SetPoint("RIGHT",panel,"RIGHT",-178,0)
-    title:SetJustifyH("LEFT")
-    close=S.Button(panel,"Zone map",78); close:SetPoint("TOPRIGHT",-6,-4)
-    close:SetScript("OnClick",function() if not S.Blocked() then S.HideInstanceFloor() end end)
-    illustrationButton=S.Button(panel,"Illustration",82); illustrationButton:SetPoint("RIGHT",close,"LEFT",-3,0)
-    illustrationButton:SetScript("OnClick",S.ToggleInstanceIllustration); illustrationButton:Hide()
     viewport=CreateFrame("ScrollFrame",nil,panel)
-    viewport:SetPoint("TOPLEFT",7,-30); viewport:SetPoint("BOTTOMRIGHT",-7,30)
+    viewport:SetPoint("TOPLEFT",panel,"TOPLEFT",0,0)
+    viewport:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",0,0)
     viewport:EnableMouse(true); viewport:EnableMouseWheel(true)
     scrollChild=CreateFrame("Frame",nil,viewport); scrollChild:SetSize(1,1)
     viewport:SetScrollChild(scrollChild)
     paper=CreateFrame("Frame",nil,scrollChild); paper:SetSize(1,1)
     tiles={}
-    -- Allocate textures only when a floor is requested.
-    prev=S.Button(panel,"<",24); prev:SetPoint("BOTTOMLEFT",6,4)
-    nextFloor=S.Button(panel,">",24); nextFloor:SetPoint("LEFT",prev,"RIGHT",2,0)
+    -- Overlay compact controls above the scroll child; do not reduce the
+    -- image area to make room for them. Keep the existing toolbar clear.
+    local controls=CreateFrame("Frame",nil,panel)
+    controls:SetAllPoints(panel)
+    controls:SetFrameLevel(viewport:GetFrameLevel()+10)
+    title=controls:CreateFontString(nil,"OVERLAY","GameFontNormal")
+    title:SetPoint("TOPLEFT",10,-10)
+    title:SetPoint("RIGHT",controls,"RIGHT",-250,0)
+    title:SetJustifyH("LEFT")
+    if title.SetShadowOffset then title:SetShadowOffset(1,-1) end
+    close=S.Button(controls,"Zone map",78); close:SetPoint("TOPRIGHT",-66,-6)
+    close:SetScript("OnClick",function() if not S.Blocked() then S.HideInstanceFloor() end end)
+    illustrationButton=S.Button(controls,"Illustration",82)
+    illustrationButton:SetPoint("RIGHT",close,"LEFT",-3,0)
+    illustrationButton:SetScript("OnClick",S.ToggleInstanceIllustration); illustrationButton:Hide()
+    prev=S.Button(controls,"<",24); prev:SetPoint("BOTTOMLEFT",6,4)
+    nextFloor=S.Button(controls,">",24); nextFloor:SetPoint("LEFT",prev,"RIGHT",2,0)
     prev:SetScript("OnClick",function() if floorIndex then showFloor(floorIndex-1) end end)
     nextFloor:SetScript("OnClick",function() if floorIndex then showFloor(floorIndex+1) end end)
-    status=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
-    status:SetPoint("LEFT",nextFloor,"RIGHT",5,0); status:SetPoint("RIGHT",panel,"RIGHT",-6,0)
-    status:SetJustifyH("LEFT"); status:SetWordWrap(false)
+    status=controls:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    status:SetPoint("BOTTOM",controls,"BOTTOM",0,7)
+    status:SetJustifyH("CENTER"); status:SetWordWrap(false)
+    if status.SetShadowOffset then status:SetShadowOffset(1,-1) end
     viewport:SetScript("OnMouseWheel",function(self,delta)
         if S.Blocked() or not fitScale or not S.db.smoothZoom or not S.Number(delta) then return end
         local old=zoom or 1
@@ -278,7 +313,7 @@ function S.InitInstanceFloors()
     end)
     viewport:SetScript("OnSizeChanged",function() stopDrag(); layout(true) end)
     if m.OnCanvasSizeChanged then hooksecurefunc(m,"OnCanvasSizeChanged",function() if S.InstanceFloorVisible() then layout(true) end end) end
-    panel:HookScript("OnHide",stopDrag)
+    panel:HookScript("OnHide",function() stopDrag(); restoreToolbar() end)
     panel:Hide()
     m:HookScript("OnHide",function() S.HideInstanceFloor(true) end)
     if m.OnMapChanged then hooksecurefunc(m,"OnMapChanged",function() S.HideInstanceFloor() end) end

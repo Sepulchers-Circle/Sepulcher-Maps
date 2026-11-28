@@ -17,3 +17,6 @@ The owner-approved generated Krol'dok illustration is an optional map view, not 
 
 ## Alpha 7 — illustration first and correct fit
 Krol'dok opens its approved illustration automatically (including from entrance clicks), with native reference as explicit alternative or fallback if the texture fails. Other dungeons without illustrations keep native/reference maps. Illustration's visible size is 1024x789, not the native 1002x668 canvas. A padded scroll child centers the exact-size paper, computes the largest uncropped fit, and anchors zoom to image-relative cursor position. Resize resets fit. Markers stay on the calibrated native reference only. Regression tests model wide/tall viewports, resize, zoom in/out, missing asset fallback and illustration-first reopening. Live game validation remains necessary.
+
+## Alpha 9 — full native canvas
+The dungeon panel now anchors directly to all four native canvas edges; no dark inset border or 60-pixel reserved control area. Navigation controls overlay the map; single-floor arrows are hidden, and the ordinary toolbar is raised only while the overlay is shown. Native parchment fills aspect-ratio margins, with a warm opaque fallback if unavailable. Existing image remains uncropped at 100% fit, and resizing still recalculates fit. No new asset upload required. Live comparison remains necessary.
