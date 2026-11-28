@@ -1,6 +1,6 @@
 local NAME, S = ...
 local defaults = { coordinates = true, smoothZoom = true,
-    movable = true, waypoints = true, opacity = 1, dungeonArt = true }
+    movable = true, waypoints = true, opacity = 1, dungeonArt = true, zoneLevels = true }
 function S.Number(n)
     return (not issecretvalue or not issecretvalue(n)) and type(n) == "number" and n == n and n > -math.huge and n < math.huge
 end
@@ -41,6 +41,7 @@ local function attach()
     S.InitMap(WorldMapFrame)
     S.InitWaypoints()
     S.InitDungeonArt()
+    S.InitZoneLevels()
     S.InitSettings()
     S.InstallEditModeGuard()
     S.Apply()
