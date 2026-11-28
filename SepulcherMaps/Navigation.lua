@@ -56,6 +56,9 @@ end
 local clickedReturn,clickedMap
 function S.OpenDungeonFromEntrance(gameID,raid,name)
     if S.Blocked() or not S.map or not S.map:IsShown() or not S.Number(gameID) then return false end
+    if S.db and S.db.instanceFloors and S.HasInstanceIllustration and S.HasInstanceIllustration(gameID,raid and "raid" or "party") and S.ShowInstanceFloor(gameID,"party",name) then
+        S.Apply(); return true
+    end
     local id=S.FindNativeDungeon(gameID)
     if id then
         local previous=S.map:GetMapID()
@@ -77,6 +80,7 @@ function S.OpenPlayerDungeon(map)
     clickedReturn,clickedMap=nil,nil
     local gameID,kind,name=S.CurrentInstance()
     if not gameID or not C_Map then return false,gameID,kind,name end
+    if S.db and S.db.instanceFloors and S.HasInstanceIllustration and S.HasInstanceIllustration(gameID,kind) then return false,gameID,kind,name end
     local function use(id)
         if not S.Number(id) or not isDungeon(mapInfo(id)) or not hasArt(id) then return false end
         local current=map:GetMapID()

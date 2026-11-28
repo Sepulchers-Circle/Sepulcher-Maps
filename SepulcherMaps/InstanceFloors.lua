@@ -1,10 +1,14 @@
 local _, S = ...
-local panel, viewport, paper, title, status, prev, nextFloor, close, tiles
+local panel, viewport, scrollChild, paper, title, status, prev, nextFloor, close, tiles
 local floorList, floorIndex, mapName, instanceID
-local fitScale, zoom, drag
+local fitScale, zoom, drag, geometry
 local illustration, illustrationButton, illustrated
 local ILLUSTRATION_PATH="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp"
 local ILLUSTRATION_UV=789/1024
+local ILLUSTRATION_W,ILLUSTRATION_H=1024,789
+function S.HasInstanceIllustration(gameID,kind)
+    return S.Number(gameID) and gameID==3039 and (not issecretvalue or not issecretvalue(kind)) and kind=="party"
+end
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
 local W,H,TILE=1002,668,256
@@ -58,46 +62,94 @@ function S.HideInstanceFloor(silent)
     if illustration then illustration:Hide(); illustration:SetTexture(nil) end
     for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
     floorList,floorIndex,mapName,instanceID=nil,nil,nil,nil
+    geometry,fitScale,zoom=nil,nil,nil
     if was and not silent and S.map:IsShown() and not S.Blocked() then S.Apply() end
 end
+-- The scroll child includes symmetric letterboxing on axes where the art
+-- is smaller than the viewport. The paper itself is exactly the visible
+-- image; marker coordinates remain normalized to paper, never to padding.
+function S.FloorFitGeometry(w,h,aw,ah,z)
+    if not S.Number(w) or not S.Number(h) or not S.Number(aw) or not S.Number(ah) or not S.Number(z) or w<=0 or h<=0 or aw<=0 or ah<=0 or z<1 then return end
+    local fit=math.min(w/aw,h/ah)
+    local s=fit*z
+    local iw,ih=aw*s,ah*s
+    local cw,ch=math.max(w,iw),math.max(h,ih)
+    return {fit=fit,scale=s,iw=iw,ih=ih,cw=cw,ch=ch,x=(cw-iw)/2,y=(ch-ih)/2,maxX=cw-w,maxY=ch-h}
+end
+function S.FloorZoomOffset(old,new,hx,hy,x,y)
+    local ratio=new.scale/old.scale
+    return clamp((hx+x-old.x)*ratio+new.x-x,0,new.maxX),
+           clamp((hy+y-old.y)*ratio+new.y-y,0,new.maxY)
+end
 local function scrollTo(x,y)
-    viewport:SetHorizontalScroll(clamp(x,0,math.max(0,paper:GetWidth()-viewport:GetWidth())))
-    viewport:SetVerticalScroll(clamp(y,0,math.max(0,paper:GetHeight()-viewport:GetHeight())))
+    if not geometry then return end
+    viewport:SetHorizontalScroll(clamp(x,0,geometry.maxX))
+    viewport:SetVerticalScroll(clamp(y,0,geometry.maxY))
 end
 local function layout(reset)
-    if not S.InstanceFloorVisible() then return end
+    if not S.InstanceFloorVisible() or S.Blocked() then return end
     local w,h=viewport:GetSize()
-    if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return end
-    fitScale=math.min(w/W,h/H)
     if reset then zoom=1 end
-    local s=fitScale*(zoom or 1)
-    paper:SetSize(W*s,H*s)
-    local floor=floorList and floorList[floorIndex]
-    if not floor then return end
-    local list=floor.tiles or floor
+    local aw,ah=W,H
+    if illustrated then aw,ah=ILLUSTRATION_W,ILLUSTRATION_H end
+    local g=S.FloorFitGeometry(w,h,aw,ah,zoom or 1)
+    if not g then return end
+    geometry,fitScale=g,g.fit
+    local s=g.scale
+    scrollChild:SetSize(g.cw,g.ch)
+    paper:ClearAllPoints(); paper:SetPoint("TOPLEFT",scrollChild,"TOPLEFT",g.x,-g.y)
+    paper:SetSize(g.iw,g.ih)
     if illustrated and illustration then
-        illustration:ClearAllPoints(); illustration:SetPoint("CENTER",paper,"CENTER")
-        illustration:SetSize(H/ILLUSTRATION_UV*s,H*s)
-    end
-    for i=1,#list do
-        local t=tiles[i]
-        t:ClearAllPoints()
-        if floor.tiles then
-            local r=list[i]
-            t:SetPoint("TOPLEFT",paper,"TOPLEFT",r[2]*s,-r[3]*s)
-            t:SetSize(r[4]*s,r[5]*s)
-        else
-            local col,row=(i-1)%4,math.floor((i-1)/4)
-            local tw,th=math.min(TILE,W-col*TILE),math.min(TILE,H-row*TILE)
-            t:SetPoint("TOPLEFT",paper,"TOPLEFT",col*TILE*s,-row*TILE*s)
-            t:SetSize(tw*s,th*s)
+        illustration:ClearAllPoints(); illustration:SetPoint("TOPLEFT",paper,"TOPLEFT",0,0)
+        illustration:SetSize(g.iw,g.ih)
+    else
+        local floor=floorList and floorList[floorIndex]
+        if not floor then return end
+        local list=floor.tiles or floor
+        for i=1,#list do
+            local t=tiles[i]
+            t:ClearAllPoints()
+            if floor.tiles then
+                local r=list[i]
+                t:SetPoint("TOPLEFT",paper,"TOPLEFT",r[2]*s,-r[3]*s)
+                t:SetSize(r[4]*s,r[5]*s)
+            else
+                local col,row=(i-1)%4,math.floor((i-1)/4)
+                local tw,th=math.min(TILE,W-col*TILE),math.min(TILE,H-row*TILE)
+                t:SetPoint("TOPLEFT",paper,"TOPLEFT",col*TILE*s,-row*TILE*s)
+                t:SetSize(tw*s,th*s)
+            end
         end
     end
+    if viewport.UpdateScrollChildRect then viewport:UpdateScrollChildRect() end
     if reset then scrollTo(0,0) else scrollTo(viewport:GetHorizontalScroll(),viewport:GetVerticalScroll()) end
-    if S.RefreshFloorMarkers then S.RefreshFloorMarkers() end
+    if not illustrated and S.RefreshFloorMarkers then S.RefreshFloorMarkers() end
 end
-local function showFloor(index)
+local showFloor
+local function showIllustration(index)
+    if instanceID~=3039 or index~=1 or not floorList or not floorList[index] then return false end
+    if not illustration then illustration=paper:CreateTexture(nil,"ARTWORK",nil,7) end
+    local ok,result=pcall(illustration.SetTexture,illustration,ILLUSTRATION_PATH)
+    if not ok or not safe(result) or result~=true then
+        illustration:Hide(); illustration:SetTexture(nil); return false
+    end
+    if not pcall(illustration.SetTexCoord,illustration,0,1,0,ILLUSTRATION_UV) then
+        illustration:Hide(); illustration:SetTexture(nil); return false
+    end
+    stopDrag()
+    if S.StopFloorMarkers then S.StopFloorMarkers() end
+    for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
+    illustrated=true; floorIndex=index
+    title:SetText(mapName)
+    illustrationButton:SetText("Reference"); illustrationButton:Show()
+    prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
+    status:SetText("Illustrated reference · not position-calibrated")
+    illustration:Show(); panel:Show(); layout(true)
+    return true
+end
+showFloor=function(index,referenceOnly)
     if S.Blocked() or not floorList or not floorList[index] then return false end
+    if not referenceOnly and showIllustration(index) then return true end
     if not S.NativeFloorAvailable(floorList[index]) then
         if status then status:SetText("This floor's artwork is unavailable in this client.") end
         return false
@@ -144,28 +196,18 @@ end
 -- replacement. No live markers or position reads while it is displayed.
 function S.ToggleInstanceIllustration()
     if S.Blocked() or not S.InstanceFloorVisible() or instanceID~=3039 or not floorIndex then return false end
-    if illustrated then return showFloor(floorIndex) end
-    if not illustration then illustration=paper:CreateTexture(nil,"ARTWORK",nil,7) end
-    local ok,result=pcall(illustration.SetTexture,illustration,ILLUSTRATION_PATH)
-    if not ok or not safe(result) or result~=true then
-        illustration:Hide(); illustration:SetTexture(nil)
-        S.Print("Krol'dok illustration unavailable; keeping native reference.")
-        return false
-    end
-    local success=pcall(illustration.SetTexCoord,illustration,0,1,0,ILLUSTRATION_UV)
-    if not success then illustration:Hide(); illustration:SetTexture(nil); return false end
-    stopDrag()
-    if S.StopFloorMarkers then S.StopFloorMarkers() end
-    for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
-    illustrated=true
-    illustrationButton:SetText("Reference")
-    status:SetText("Illustrated reference · not position-calibrated")
-    illustration:Show(); layout(true)
-    return true
+    if illustrated then return showFloor(floorIndex,true) end
+    if showIllustration(floorIndex) then return true end
+    S.Print("Krol'dok illustration unavailable; keeping native reference.")
+    return false
 end
 function S.ShowInstanceFloor(gameID,kind,name)
     if S.Blocked() or not S.map:IsShown() or not S.db.instanceFloors then return false end
-    local floors=S.SelectInstanceFloor(gameID,kind)
+    local floors
+    if S.HasInstanceIllustration(gameID,kind) then
+        -- Illustration is independent of availability of native tiles.
+        floors=S.InstanceMinimapData and S.InstanceMinimapData[gameID]
+    else floors=S.SelectInstanceFloor(gameID,kind) end
     if not floors then return false end
     floorList,mapName,instanceID=floors,name or "Dungeon",gameID
     if showFloor(1) then return true end
@@ -193,7 +235,9 @@ function S.InitInstanceFloors()
     viewport=CreateFrame("ScrollFrame",nil,panel)
     viewport:SetPoint("TOPLEFT",7,-30); viewport:SetPoint("BOTTOMRIGHT",-7,30)
     viewport:EnableMouse(true); viewport:EnableMouseWheel(true)
-    paper=CreateFrame("Frame",nil,viewport); paper:SetSize(1,1); viewport:SetScrollChild(paper)
+    scrollChild=CreateFrame("Frame",nil,viewport); scrollChild:SetSize(1,1)
+    viewport:SetScrollChild(scrollChild)
+    paper=CreateFrame("Frame",nil,scrollChild); paper:SetSize(1,1)
     tiles={}
     -- Allocate textures only when a floor is requested.
     prev=S.Button(panel,"<",24); prev:SetPoint("BOTTOMLEFT",6,4)
@@ -213,8 +257,9 @@ function S.InitInstanceFloors()
         if not S.Number(s) or s<=0 or not S.Number(l) or not S.Number(t) or not S.Number(x) or not S.Number(y) then return end
         x,y=x/s-l,t-y/s
         local hx,hy=self:GetHorizontalScroll(),self:GetVerticalScroll()
+        local previous=geometry
         zoom=target; layout(false)
-        scrollTo((hx+x)*target/old-x,(hy+y)*target/old-y)
+        if previous and geometry then scrollTo(S.FloorZoomOffset(previous,geometry,hx,hy,x,y)) end
     end)
     viewport:SetScript("OnMouseDown",function(self,button)
         if button~="LeftButton" or S.Blocked() or not S.db.smoothZoom or (zoom or 1)<=1 then return end
@@ -231,7 +276,8 @@ function S.InitInstanceFloors()
         stopDrag()
         if button=="RightButton" and not S.Blocked() and not IsShiftKeyDown() and not IsControlKeyDown() and not IsAltKeyDown() then S.HideInstanceFloor() end
     end)
-    viewport:SetScript("OnSizeChanged",function() layout(true) end)
+    viewport:SetScript("OnSizeChanged",function() stopDrag(); layout(true) end)
+    if m.OnCanvasSizeChanged then hooksecurefunc(m,"OnCanvasSizeChanged",function() if S.InstanceFloorVisible() then layout(true) end end) end
     panel:HookScript("OnHide",stopDrag)
     panel:Hide()
     m:HookScript("OnHide",function() S.HideInstanceFloor(true) end)

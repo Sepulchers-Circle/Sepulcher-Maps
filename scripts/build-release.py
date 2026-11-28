@@ -27,10 +27,10 @@ if re.search(r'^const companionVersion = "([^"]+)"', source, re.M).group(1) != c
     raise SystemExit("Companion source version must equal release-request.json companion")
 # The owner-approved illustration is required for this version. Validate the
 # exact prepared asset rather than publishing a broken or substituted image.
-if addon == "0.1.3-alpha.6":
+if addon != "0.1.0-alpha.5":
     art = Path("SepulcherMaps/KroldokIllustrated.blp")
     if not art.is_file():
-        raise SystemExit("KroldokIllustrated.blp must be uploaded before publishing alpha.6")
+        raise SystemExit("KroldokIllustrated.blp must be present before publishing")
     if hashlib.sha256(art.read_bytes()).hexdigest() != "b4e0da1fcbb60643c01b530b9cfc851d5c6b64d29ef413ba1e9cfec13a63cd08":
         raise SystemExit("Krol'dok illustration SHA-256 mismatch")
 out = Path("dist")
