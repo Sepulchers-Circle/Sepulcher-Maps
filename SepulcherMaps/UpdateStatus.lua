@@ -1,0 +1,3 @@
+-- Replaced by the companion. The addon also works without it.
+local _, S = ...
+S.updateStatus = { state = "unknown", latest = "", detail = "Run the Update Companion to check GitHub.", checked = "" }

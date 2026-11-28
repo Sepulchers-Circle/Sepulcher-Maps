@@ -2,8 +2,8 @@
 
 Standing product requirements: [AGENTS.md](AGENTS.md). Read them before changing any addon or companion.
 
-## Initial setup (one time)
-The source archive from the earlier local v0.4.0 companion / Maps alpha.5 builds must be imported. Upload the supplied file named exactly `source-bootstrap.zip` to the root of this repository on main. Its SHA-256 must be `d119524f2e82545c437e487444075aa4a6e147d6c9d19a7a0ce61657843d01d6`. The workflow checks this digest, imports only an allowlist of known source files, validates and rebuilds everything, and commits the extracted sources into main before publishing. It removes the bootstrap source archive after a successful import. The ordinary build no longer needs it. Do not upload arbitrary replacements or rename the embedded addon package as the source archive. If branch protection prevents the import commit, an authorized maintainer should extract the archive, commit the allowlisted files through a PR, and remove the source archive.
+## Initial source import
+The complete Maps Alpha 5 and Companion v0.4.0 source files have been imported directly into Git. No bootstrap source archive is required. CI generates the embedded addon ZIP from the checked-in Lua source before compiling the companion.
 
 Repository Actions must be enabled and the publishing job must be allowed `contents: write`. The workflow requests that permission only for publication; build jobs have read access. No personal access token is needed. Follow organization policy for approving workflows.
 
@@ -20,7 +20,7 @@ Repository Actions must be enabled and the publishing job must be allowed `conte
 |---|---|---|
 | Maps | v0.1.0-alpha.5 | SepulcherMaps-v0.1.0-alpha.5.zip |
 | Companion | companion-v0.4.0 | Sepulchers-Circle-Update-Companion-v0.4.0-Linux-x64 |
-The companion self-update requires the raw ELF executable, not the tar.gz. GitHub provides the asset digest. No binary downloads or manual extraction should be required for routine updates after the initial bootstrap.
+The companion self-update requires the raw ELF executable, not the tar.gz. GitHub provides the asset digest. No binary downloads or manual extraction should be required for routine updates after the initial release.
 
 ## Future addons
 Register a repository and its unique addon folder in [addon-catalog.json](addon-catalog.json). Keep repositories under Sepulchers-Circle, use matching TOC versions and release ZIPs, and follow AGENTS.md. Each project can publish independently through its own CI. The companion discovers the catalog on checks; it updates installed catalog entries without requiring its own version bump. No silent installations.
