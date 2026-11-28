@@ -1,0 +1,42 @@
+# Sepulchers Circle — permanent development requirements
+
+Read this file before changing code, assets, UI, data, packaging or release infrastructure. It is the project owner's standing specification, not a suggestion. Apply it to Sepulcher Maps, the Update Companion and future Sepulchers Circle addons. Explicit newer owner instructions supersede conflicting older requirements; update this file when that happens. Do not silently remove features or change agreed behavior.
+
+## Product principles
+- Seamless integration, modern behavior, easy on the eyes, extremely lightweight, authentic World of Warcraft artwork.
+- Prefer native Blizzard map/UI frames, fonts, textures, tooltips and conventions. No generic flat UI in-game, unnecessary assets, clutter, popups or large dependency libraries. Use restrained gold accents and a green waypoint arrow.
+- Native Blizzard compatibility is mandatory. Never override unrelated UI, corrupt layout settings, or interfere with native Edit Mode. Respect game sandbox and combat restrictions.
+- Event-driven work, pooled/reused frames, no continuous background scans, no needless per-frame updates. Stop addon timers when hidden or disabled. Measure actual CPU/memory; do not claim targets as results.
+- Original implementation; Leatrix Maps is a functional reference, not a source to redistribute.
+
+## Sepulcher Maps
+Target: WoW Forever (verify client interface/API against actual build; initial interface 16001). Standalone addon folder SepulcherMaps. Slash commands /sm and /sepulchermaps; /sm reset restores default window layout.
+- Fast, responsive cursor-centered wheel zoom (initial tuning 45% per notch), bounded pan and no jumps, blank-map drift or pan at zoom limits. Every zone/continent/world/dungeon map transition and map opening starts at 100% fit. Never persist zoom or pan coordinates, including per-zone state. Clear obsolete saved zoom state during migration.
+- Windowed map moves by dragging its title bar and resizes by dragging its lower-right corner. Save screen position and dimensions, not zoom. Keep art aspect ratio, dynamically refit the canvas; do not scale text and whole UI merely to resize. Preserve native fullscreen and quest-log behavior.
+- When inside a dungeon, open the current floor by default when native map data exists. Right-click out to its associated outdoor zone, then continent/world using native parent navigation. Missing dungeon/floor/parent data must be explicitly tracked; no fake coordinates or maps.
+- Custom waypoints: green arrow button directly on the map toggles functionality, muted when disabled; Shift+right-click to place/relocate; right-click marker to remove. Hide visuals and stop associated work when disabled. Preserve Blizzard's own waypoints. Avoid extra floating UI.
+- Player and cursor coordinates unobtrusive; settings compact and accessible from map. Adjustable opacity (100% default).
+- Remaining agreed scope: reveal unexplored areas, adjustable subtle shading for undiscovered areas, flight master pins, dungeon/raid entrance pins, dungeon interior maps, boat/zeppelin routes, zone level ranges, zoom-aware icon visibility. Verify all dataset coverage for Forever. Contextual, low-clutter presentation and faction-appropriate flight master icons.
+- Feature toggles and settings persist; preserve SavedVariables and migrations. Current implemented status is recorded separately in changelog/release notes; scope here does not imply features have shipped.
+
+## Native Edit Mode (non-negotiable across all addons)
+- Check native EditModeManagerFrame:IsEditModeActive() and use supported EditMode.Enter / EditMode.Exit events when available; verify APIs against Forever.
+- While Edit Mode is active, suspend custom movement, resizing, zoom interception, waypoint interactions, overlays, coordinate timers and layout restoration. Do not fight Blizzard's own handlers or force a competing layout.
+- If Blizzard manages a frame through Edit Mode, yield its placement/size to Blizzard. Never overwrite its saved layouts or patch the manager itself. Respect save, cancel, switching layouts, reload and combat.
+- Test entering/exiting Edit Mode, map open/closed, moving/resizing and native layout save/cancel. Automated tests alone cannot establish in-game compatibility.
+
+## Sepulchers Circle - Update Companion
+- Companion is supporting infrastructure, not the main product. Keep it simple and prioritize map/addon development.
+- GUI-first: double-click to open, graphical path selection, no terminal for normal use, readable modern layout, high-DPI/responsive controls, no clipping. Primary verified user environment: CachyOS x86-64 / KDE Plasma. Test Wayland/Dolphin on actual target where possible. Windows support can be maintained but is not a reason to delay Linux.
+- Branded compass icon: gold with green accent; use in application, window/taskbar, app menu and visible Dolphin .desktop launcher. Raw ELF files have generic icons; hide implementation binary where practical. A relocatable launcher and registration must remain usable after updates.
+- One companion manages the whole ecosystem: shared root addon-catalog.json, per-addon repository, folder, release/version and installation validation. Adding a catalog entry must not require a new companion release. Never auto-install new uninstalled addons without consent. Maps initial-install exception only. Per-addon failures must not block other updates.
+- Self-update the companion in place from GitHub, preserving settings and launcher/icon; validate official assets and SHA-256, keep rollback backup, restart safely. Separate companion and addon versions; never downgrade or overwrite unrelated files.
+- Download and install validated ZIPs safely; reject path traversal and unexpected folders, preserve settings and backups. Do not install addon files while WoW is running. No tokens or credentials needed for public releases. No permanent background service required; optional watch mode only.
+- In-game update status/request UI communicates through SavedVariables and generated status files; WoW Lua cannot download/write its own source. Explain reload/logout/closed-game requirements accurately.
+- No repeated archive downloads for routine updates. Publish versioned GitHub Releases so installed companion can update itself and all registered addons.
+
+## Development & release discipline
+- Source of truth: this repository and standing guide. Work on a branch, use descriptive commits, review changes, keep main stable. Update this guide when requirements change; record actual shipped functionality and known limitations.
+- CI must validate Lua syntax, Go tests/vet, packaging, and version consistency before publishing. Do not overwrite immutable published releases. Release-request.json is the trigger for normal future releases; see RELEASES.md for the procedure and initial bootstrap.
+- Addon tags v<version> with asset <Folder>-v<version>.zip and matching TOC version; mark alpha/beta/rc as prereleases. Companion tags companion-v<version> with raw Linux x64 asset Sepulchers-Circle-Update-Companion-v<version>-Linux-x64 and GitHub SHA-256 metadata. Do not confuse raw self-update binary with initial installation archive.
+- Report honestly whether files were committed, workflows passed, releases published, and live/in-game testing performed. Do not claim automated tests are real WoW or CachyOS testing. No need to ask the owner to reconfirm standing requirements.
