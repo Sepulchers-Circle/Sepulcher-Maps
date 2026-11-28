@@ -1,6 +1,6 @@
 local NAME, S = ...
 local defaults = { coordinates = true, smoothZoom = true,
-    movable = true, waypoints = true, opacity = 1, dungeonArt = true, zoneLevels = true, instanceFloors = true }
+    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true }
 function S.Number(n)
     return (not issecretvalue or not issecretvalue(n)) and type(n) == "number" and n == n and n > -math.huge and n < math.huge
 end
@@ -25,6 +25,7 @@ end
 local function initializeDB()
     if type(SepulcherMapsDB) ~= "table" then SepulcherMapsDB = {} end
     S.db = SepulcherMapsDB
+    S.db.dungeonArt = nil -- Loading-screen artwork removed at owner request.
     for key, value in pairs(defaults) do
         if type(S.db[key]) ~= type(value) then S.db[key] = value end
     end
@@ -40,7 +41,6 @@ local function attach()
     if S.map or not S.db or not WorldMapFrame then return end
     S.InitMap(WorldMapFrame)
     S.InitWaypoints()
-    S.InitDungeonArt()
     S.InitZoneLevels()
     S.InitInstanceFloors()
     S.InitSettings()

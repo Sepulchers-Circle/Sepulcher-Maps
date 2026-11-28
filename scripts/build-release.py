@@ -52,7 +52,6 @@ else:
     if not re.fullmatch(semver + r"(?:-(?:alpha|beta|rc)\.(?:0|[1-9][0-9]*))?", embedded):
         raise SystemExit("Invalid embedded addon version")
     run("git", "archive", "--format=zip", "--output=bootstrap.zip", "refs/tags/v"+embedded, "SepulcherMaps")
-run("lua5.1", "tests/dungeon-art.lua")
 run("lua5.1", "tests/zone-levels.lua")
 run("lua5.1", "tests/instance-floors.lua")
 run("python3", "-m", "py_compile", "gui.py")

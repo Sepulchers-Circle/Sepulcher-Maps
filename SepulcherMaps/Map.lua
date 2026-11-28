@@ -112,7 +112,6 @@ function S.OnShow()
     S.Apply(); scheduleFit()
     S.mapOpen=true
     if not native and gameID and S.ShowInstanceFloor then S.ShowInstanceFloor(gameID,kind,name) end
-    if S.RefreshDungeonArt then S.RefreshDungeonArt(true) end
     if S.InstanceFloorVisible and S.InstanceFloorVisible() then S.Apply() end
 end
 function S.Apply()
@@ -137,7 +136,6 @@ function S.Apply()
     updateTicker()
     if S.RefreshWaypoint then S.RefreshWaypoint() end
     if S.SyncSettings then S.SyncSettings() end
-    if S.RefreshDungeonArt then S.RefreshDungeonArt() end
     if S.RefreshZoneLevels then S.RefreshZoneLevels() end
 end
 function S.InitMap(map)
@@ -146,7 +144,7 @@ function S.InitMap(map)
     S.baseAlpha=canvas:GetAlpha()
     S.InstallWheel(map)
     S.InstallDungeonNavigation(map)
-    local toolbar=CreateFrame("Frame",nil,map); toolbar:SetSize(96,24); toolbar:SetPoint("TOPRIGHT",canvas,"TOPRIGHT",-8,-8); toolbar:SetFrameLevel(canvas:GetFrameLevel()+20)
+    local toolbar=CreateFrame("Frame",nil,map); toolbar:SetSize(54,24); toolbar:SetPoint("TOPRIGHT",canvas,"TOPRIGHT",-8,-8); toolbar:SetFrameLevel(canvas:GetFrameLevel()+20)
     S.toolbar=toolbar
     local settings=S.Button(toolbar,"*",26); settings:SetPoint("RIGHT"); S.settingsButton=settings
     tooltip(settings,"Sepulcher Maps","Open map settings.")
@@ -203,7 +201,6 @@ function S.InitMap(map)
         if S.settings then S.settings:Hide() end
         if S.pin then S.pin:Hide() end
         if S.HideInstanceFloor then S.HideInstanceFloor(true) end
-        if S.HideDungeonArt then S.HideDungeonArt() end
         if S.HideZoneLevels then S.HideZoneLevels() end
         if not S.Combat() then
             S.RemoveZoomExtension(canvas)
