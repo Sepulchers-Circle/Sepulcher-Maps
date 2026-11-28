@@ -18,67 +18,131 @@ local function mapType(id)
     local info=invoke(C_Map.GetMapInfo,id)
     if type(info)=="table" and S.Number(info.mapType) then return info.mapType end
 end
-local function rectProject(from,id,x,y)
-    if from==id then return x,y end
-    local l,r,t,b=invoke(C_Map.GetMapRectOnMap,from,id)
-    if S.Point(l,t) and S.Point(r,b) and r>l and b>t then
-        return l+(r-l)*x,t+(b-t)*y
+local function rect(from,to)
+    local l,r,t,b=invoke(C_Map.GetMapRectOnMap,from,to)
+    if S.Number(l) and S.Number(r) and S.Number(t) and S.Number(b) and r>l and b>t then
+        return l,r,t,b
+    end
+end
+local function step(child,parent,x,y,down)
+    if child==parent then return x,y end
+    local l,r,t,b=rect(child,parent)
+    if not l then return end
+    if down then return (x-l)/(r-l),(y-t)/(b-t) end
+    return l+(r-l)*x,t+(b-t)*y
+end
+local function ancestry(id)
+    local list,seen={id},{[id]=true}
+    for _=1,12 do
+        local inf=invoke(C_Map.GetMapInfo,id)
+        local parent=type(inf)=="table" and inf.parentMapID
+        if not S.Number(parent) or parent<=0 or seen[parent] then break end
+        list[#list+1]=parent; seen[parent]=true; id=parent
+    end
+    return list,seen
+end
+local function ascend(chain,index,x,y)
+    if index==1 then return x,y end
+    local u,v=x,y
+    for i=1,index-1 do
+        u,v=step(chain[i],chain[i+1],u,v,false)
+        if not S.Number(u) or not S.Number(v) then
+            return step(chain[1],chain[index],x,y,false)
+        end
+    end
+    return u,v
+end
+local function descend(chain,index,x,y)
+    if index==1 then return x,y end
+    local u,v=x,y
+    for i=index,2,-1 do
+        u,v=step(chain[i-1],chain[i],u,v,true)
+        if not S.Number(u) or not S.Number(v) then
+            return step(chain[1],chain[index],x,y,true)
+        end
+    end
+    return u,v
+end
+-- Transform only static landmark coordinates through public map rectangles.
+-- A common world map is not enough to relate two different continents.
+function S.ProjectTravelBetweenMaps(from,to,x,y)
+    if not S.Number(from) or not S.Number(to) or not S.Point(x,y) then return end
+    if from==to then return x,y end
+    local src,srcSet=ancestry(from)
+    local dst,dstSet=ancestry(to)
+    local di={}
+    for i,id in ipairs(dst) do di[id]=i end
+    for i,id in ipairs(src) do
+        local j=di[id]
+        if j and (i==1 or j==1 or mapType(id)==2 or mapType(id)==3) then
+            local u,v=ascend(src,i,x,y)
+            if S.Number(u) and S.Number(v) then
+                u,v=descend(dst,j,u,v)
+                if S.Point(u,v) then return u,v end
+            end
+            -- A real common ancestor exists, but missing rectangles or
+            -- out-of-bounds results must not create guessed coordinates.
+            return
+        end
+    end
+end
+local function knownContinent(id)
+    local chain=ancestry(id)
+    for _,m in ipairs(chain) do
+        for c,root in pairs(continentMaps) do if m==root then return c end end
+    end
+end
+local function worldProject(id,continent,world)
+    local ty=mapType(id)
+    local root=continentMaps[continent]
+    local target=ty==1 and root or id
+    if not target then return end
+    local known=knownContinent(target)
+    if known~=nil and known~=continent then return end
+    -- Prefer the native direct result. Some client builds return an ancestor
+    -- map even with overrideUiMapID; transform its normalized point instead.
+    local c=invoke(C_Map.GetWorldPosFromMapPos,target,CreateVector2D(.5,.5))
+    if S.Number(c) and c~=continent then return end
+    local mapped,p=invoke(C_Map.GetMapPosFromWorldPos,continent,world,target)
+    local u,v=xy(p)
+    if u and S.Number(mapped) then
+        if mapped==target and (c==continent or known==continent) then
+            if target==id then return u,v end
+            local x,y=S.ProjectTravelBetweenMaps(target,id,u,v)
+            if x then return x,y end
+        elseif mapped==root or (knownContinent(mapped)==continent and mapType(mapped)==3) then
+            local x,y=S.ProjectTravelBetweenMaps(mapped,id,u,v)
+            if x then return x,y end
+        end
+    end
+    -- The continent view may work while the direct zone/city conversion
+    -- does not. Use the same static continent point and invert the public
+    -- rectangle for the selected child map. No player location is read.
+    if root then
+        mapped,p=invoke(C_Map.GetMapPosFromWorldPos,continent,world,root)
+        u,v=xy(p)
+        if mapped==root and u then
+            if root==id then return u,v end
+            return S.ProjectTravelBetweenMaps(root,id,u,v)
+        end
     end
 end
 function S.TravelProject(id,continent,x,y,sourceMap)
-    if not S.Number(id) or not C_Map or not CreateVector2D then return end
+    if not S.Number(id) or not C_Map then return end
     local ty=mapType(id)
     if ty~=1 and ty~=2 and ty~=3 then return end
     if sourceMap then
         if not S.Point(x,y) then return end
         if id==sourceMap then return x,y end
-        -- City/zone-local landmarks must not depend on the client's world-
-        -- position APIs. Walk only the actual public parent hierarchy.
-        local current=sourceMap
-        local u,v=x,y
-        local seen={[current]=true}
-        for _=1,12 do
-            local inf=invoke(C_Map.GetMapInfo,current)
-            local parent=type(inf)=="table" and inf.parentMapID
-            if not S.Number(parent) or parent<=0 or seen[parent] then break end
-            local a,b=rectProject(current,parent,u,v)
-            if not S.Point(a,b) then break end
-            if parent==id then return a,b end
-            seen[parent]=true; current,u,v=parent,a,b
-        end
-        -- A direct rectangle is also valid for a public ancestor when
-        -- intermediate rectangles are absent (e.g. city on continent).
-        current=sourceMap; seen={[current]=true}
-        for _=1,12 do
-            local inf=invoke(C_Map.GetMapInfo,current)
-            local parent=type(inf)=="table" and inf.parentMapID
-            if not S.Number(parent) or parent<=0 or seen[parent] then break end
-            if parent==id then
-                local a,b=rectProject(sourceMap,id,x,y)
-                if S.Point(a,b) then return a,b end
-                break
-            end
-            seen[parent]=true; current=parent
-        end
+        local a,b=S.ProjectTravelBetweenMaps(sourceMap,id,x,y)
+        if a then return a,b end
+        if not CreateVector2D then return end
         local c,p=invoke(C_Map.GetWorldPosFromMapPos,sourceMap,CreateVector2D(x,y))
         if not S.Number(c) or not p then return end
-        local target=ty==1 and continentMaps[c] or id
-        if not target then return end
-        local mapped,q=invoke(C_Map.GetMapPosFromWorldPos,c,p,target)
-        if mapped~=target then return end
-        local a,b=xy(q); if not a then return end
-        return rectProject(target,id,a,b)
+        return worldProject(id,c,p)
     end
-    if not S.Number(continent) or not S.Number(x) or not S.Number(y) then return end
-    local target=ty==1 and continentMaps[continent] or id
-    if not target then return end
-    -- Verify the displayed map belongs to the static landmark's continent.
-    local c=invoke(C_Map.GetWorldPosFromMapPos,target,CreateVector2D(.5,.5))
-    if c~=continent then return end
-    local mapped,p=invoke(C_Map.GetMapPosFromWorldPos,continent,CreateVector2D(x,y),target)
-    if mapped~=target then return end
-    local a,b=xy(p); if not a then return end
-    return rectProject(target,id,a,b)
+    if not CreateVector2D or not S.Number(continent) or not S.Number(x) or not S.Number(y) then return end
+    return worldProject(id,continent,CreateVector2D(x,y))
 end
 local labels={boat="Boat",zeppelin="Zeppelin",airship="Airship",tram="Tram",dungeon="Dungeon",raid="Raid"}
 local atlases={boat="Ships_CargoShip-Map",zeppelin="vehicle-air-horde",airship="Ships_CargoShip-Map",tram="TaxiNode_Neutral",dungeon="Dungeon",raid="Raid"}

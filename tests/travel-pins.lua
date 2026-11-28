@@ -10,8 +10,9 @@ assert(S.TravelStops[16][3]=="Auberdine; then Menethil Harbor")
 assert(S.TravelStops[17][3]=="Menethil Harbor; then Southshore")
 CreateVector2D=function(x,y)return {GetXY=function()return x,y end}end
 local ty={[10]=3,[11]=4,[12]=1,[1415]=2,[1414]=2,[20]=3}
+local initialParents={[10]=1415,[20]=1415,[1415]=12,[1414]=12}
 C_Map={
- GetMapInfo=function(id)return {mapType=ty[id]}end,
+ GetMapInfo=function(id)return {mapType=ty[id],parentMapID=initialParents[id]}end,
  GetWorldPosFromMapPos=function(id,v)return id==1414 and 1 or 0,v end,
  GetMapPosFromWorldPos=function(c,v,id)return id,v end,
  GetMapRectOnMap=function()return .5,1,0,.5 end
@@ -21,7 +22,7 @@ assert(x==.2 and y==.3)
 assert(not S.TravelProject(10,1,.2,.3))
 assert(not S.TravelProject(11,0,.2,.3))
 assert(not S.TravelProject(10,0,2,.3))
-x,y=S.TravelProject(12,0,.2,.3); assert(x==.6 and y==.15)
+x,y=S.TravelProject(12,0,.2,.3); assert(math.abs(x-.6)<.000001 and math.abs(y-.15)<.000001)
 x,y=S.TravelProject(20,nil,.2,.3,20); assert(x==.2 and y==.3)
 local items={{x=.1,y=.1},{x=.12,y=.1},{x=.8,y=.8}}
 assert(#S.GroupTravelRecords(items,500,500,25)==2)
@@ -58,3 +59,48 @@ S.OpenTravelGroup({items={{dungeons=choices}}},{}); assert(opened==189)
 S.Blocked=function()return true end
 S.OpenTravelGroup({items={{dungeons={{36,"Deadmines",false}}}}},{}); assert(opened==189)
 print("All nine Forever dungeon coordinates, parent projection and entrance click selection passed")
+
+
+-- A real outdoor map is a child of a continent, and a city a child of a
+-- zone. Model native rectangle results, not fabricated live coordinates.
+local mapParent={[100]=1415,[101]=100,[102]=1415,[103]=1414,[1415]=12,[1414]=12}
+ty[100]=3; ty[101]=3; ty[102]=3; ty[103]=3
+C_Map.GetMapInfo=function(id)return {mapType=ty[id],parentMapID=mapParent[id]}end
+local rectangles={
+ ["100:1415"]={.2,.4,.3,.5},
+ ["101:100"]={.25,.75,.25,.75},
+ ["102:1415"]={.6,.8,.6,.8},
+ ["103:1414"]={.2,.4,.3,.5},
+ ["1415:12"]={.5,1,0,.5},
+ ["1414:12"]={0,.5,0,.5}
+}
+C_Map.GetMapRectOnMap=function(a,b)local r=rectangles[a..":"..b]; if r then return unpack(r) end end
+-- Native normalized map points for static test landmarks.
+C_Map.GetWorldPosFromMapPos=function(id,v)
+    if id==1415 then return 0,v end
+    if id==1414 then return 1,v end
+    return nil
+end
+C_Map.GetMapPosFromWorldPos=function(c,v,id)
+    if id==1415 and c==0 then return 1415,v end
+    if id==1414 and c==1 then return 1414,v end
+    return nil -- client refuses direct zone conversion, no secret values
+end
+local function near(a,b)return a and math.abs(a-b)<.000001 end
+x,y=S.TravelProject(100,0,.3,.4); assert(near(x,.5) and near(y,.5))
+x,y=S.TravelProject(101,0,.3,.4); assert(near(x,.5) and near(y,.5))
+assert(not S.TravelProject(102,0,.3,.4))
+assert(not S.TravelProject(103,0,.3,.4))
+assert(not S.TravelProject(101,0,.39,.49))
+x,y=S.TravelProject(100,nil,.5,.5,101); assert(near(x,.5) and near(y,.5))
+x,y=S.TravelProject(101,nil,.5,.5,100); assert(near(x,.5) and near(y,.5))
+x,y=S.TravelProject(1415,nil,.5,.5,101); assert(near(x,.3) and near(y,.4))
+x,y=S.TravelProject(12,0,.3,.4); assert(near(x,.65) and near(y,.2))
+assert(not S.TravelProject(103,nil,.5,.5,101))
+-- A client may return the continent even with the zone override.
+C_Map.GetMapPosFromWorldPos=function(c,v,id)return c==0 and 1415 or 1414,v end
+x,y=S.TravelProject(101,0,.3,.4); assert(near(x,.5) and near(y,.5))
+-- A zero-area rect cannot produce a usable location.
+rectangles["101:100"]={.25,.25,.25,.75}
+assert(not S.TravelProject(101,0,.3,.4))
+print("Continent-to-zone, nested city, parent/child and out-of-bounds marker regression tests passed")
