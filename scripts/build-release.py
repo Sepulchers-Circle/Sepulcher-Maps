@@ -42,7 +42,17 @@ with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as z:
         entry.compress_type = zipfile.ZIP_DEFLATED
         entry.external_attr = 0o100644 << 16
         z.writestr(entry, p.read_bytes())
-shutil.copyfile(package, "bootstrap.zip")
+# Preserve the embedded bootstrap of the existing companion release when only
+# Maps changes. For a new companion build, explicitly bump bootstrapVersion
+# in main.go to the desired Maps version.
+embedded = re.search(r'^const bootstrapVersion = "([^"]+)"', Path("main.go").read_text(), re.M).group(1)
+if embedded == addon:
+    shutil.copyfile(package, "bootstrap.zip")
+else:
+    if not re.fullmatch(semver + r"(?:-(?:alpha|beta|rc)\.(?:0|[1-9][0-9]*))?", embedded):
+        raise SystemExit("Invalid embedded addon version")
+    run("git", "archive", "--format=zip", "--output=bootstrap.zip", "refs/tags/v"+embedded, "SepulcherMaps")
+run("lua5.1", "tests/dungeon-art.lua")
 run("python3", "-m", "py_compile", "gui.py")
 run("go", "test", "./...")
 run("go", "vet", "./...")
