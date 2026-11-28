@@ -55,7 +55,7 @@ S.Blocked=function()return blocked end
 S.EditActive=function()return false end
 S.NativeOwnsWindow=function()return owned end
 S.InstallWheel=function()end;S.InstallDungeonNavigation=function()end;S.ResetMapZoom=function()end
-S.db={movable=true,opacity=1}
+S.db={movable=true,opacity=1,smoothZoom=true}
 S.InitMap(map)
 S.instanceFloorPanel=frame("MEDIUM",1015)
 S.Apply()
