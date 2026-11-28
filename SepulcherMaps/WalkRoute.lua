@@ -9,6 +9,7 @@ local function api()
     if type(a)=="table" and a.version==2 and S.Number(a.minor) and a.minor>=7 and type(a.WalkPath)=="function" then return a end
 end
 function S.ResetWalkRoute()
+    if S.ResetGroundRoute then S.ResetGroundRoute() end
     generation=generation+1
     if cancel then pcall(cancel) end
     current,cancel,requestedX,requestedY,route,provider,status=nil,nil,nil,nil,nil,nil,nil
@@ -43,8 +44,15 @@ function S.TrimWalkRoute(points,x,y,w,h)
     return out
 end
 function S.GetWalkRoute(p,x,y,w,h)
+    if not S.Point(x,y) or not S.Point(p.x,p.y) or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then S.ResetWalkRoute();return nil,"Walking coordinates unavailable" end
+    local points,groundStatus
+    if S.GetGroundRoute then points,groundStatus=S.GetGroundRoute(p,x,y,w,h) end
+    if points then
+        if current then S.ResetWalkRoute() end
+        return points,groundStatus
+    end
     local a=api()
-    if not a or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then S.ResetWalkRoute(); return nil,"direct direction (no walking data)" end
+    if not a or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then if current then S.ResetWalkRoute() end; return nil,groundStatus or "No walking data for this map" end
     if current~=p or provider~=a then S.ResetWalkRoute(); current,provider=p,a end
     if not pending and (not requestedX or ((x-requestedX)*w)^2+((y-requestedY)*h)^2>=25) then
         requestedX,requestedY=x,y
@@ -54,12 +62,12 @@ function S.GetWalkRoute(p,x,y,w,h)
             if generation~=token or current~=p then return end
             pending=false; cancel=nil
             route=validate(result,p.mapID)
-            status=route and "walking route" or "direct direction (no route)"
+            status=route and "walking route" or "No walking route available"
         end)
         if ok and type(fn)=="function" then if pending then cancel=fn end
-        else pending=false; route=nil; status="direct direction (no route)" end
+        else pending=false; route=nil; status="No walking route available" end
     end
     local points=route and S.TrimWalkRoute(route,x,y,w,h)
     if points then return points,"walking route" end
-    return nil,pending and "calculating walking route" or "direct direction (no route)"
+    return nil,pending and "calculating walking route" or "No walking route available"
 end

@@ -81,6 +81,7 @@ SLASH_SEPULCHERMAPS1 = "/sm"
 SLASH_SEPULCHERMAPS2 = "/sepulchermaps"
 SlashCmdList.SEPULCHERMAPS = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if (msg=="nav" or msg:match("^nav%s")) and S.GroundNavCommand then S.GroundNavCommand(msg); return end
     if msg == "player" then
         S.Print(S.PlayerMarkerDiagnostic())
         return

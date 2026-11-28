@@ -10,6 +10,7 @@ assert(not S.WaypointGeometry(1000,600,0,.25,.75))
 local d,yd=S.WaypointRemaining(0,0,.3,.4,1000,1000);assert(d==500 and yd)
 local d2=S.WaypointRemaining(.15,.2,.3,.4,1000,1000);assert(d2==250)
 local line,pin,ticker,handler,blocked,overlay
+local lines={}
 local function widget()
  local f={shown=false,scripts={}}
  for _,k in ipairs({'SetFrameLevel','EnableMouse','SetAllPoints','SetTexture','SetVertexColor','RegisterForClicks','SetScale','ClearAllPoints','SetColorTexture','SetThickness'})do f[k]=function()end end
@@ -26,7 +27,7 @@ local function widget()
  function f:Hide()self.shown=false end
  function f:IsShown()return self.shown end
  function f:CreateTexture()return widget()end
- function f:CreateLine()line=widget();return line end
+ function f:CreateLine()line=widget();lines[#lines+1]=line;return line end
  return f
 end
 CreateFrame=function(k) local f=widget();if k=='Button' then pin=f end;return f end
@@ -43,16 +44,25 @@ S.Player=function(id)assert(id==42);return px,py end
 C_Map={GetMapWorldSize=function()return 1000,1000 end}
 C_Timer={NewTicker=function(interval,fn)assert(interval==1);ticker={fn=fn,Cancel=function(self)self.cancelled=true end};return ticker end}
 IsShiftKeyDown=function()return true end
-S.InitWaypoints();assert(handler(m,'RightButton',.5,.6));assert(pin.shown and line.shown)
+local available=false
+S.GetWalkRoute=function(p,x,y,w,h)
+ if not available then return nil,"No walking route available" end
+ return {{x,y},{.5,y},{p.x,p.y}},"walking route"
+end
+local function shown()
+ local n=0;for _,l in ipairs(lines) do if l.shown then n=n+1 end end;return n
+end
+S.InitWaypoints();assert(handler(m,'RightButton',.5,.6));assert(pin.shown and shown()==0)
 assert(pin.point[4]==500 and pin.point[5]==-360)
-assert(line.start[3]==100 and line.start[4]==-120 and line.finish[3]==500)
-px,py=.3,.4;ticker.fn();assert(line.start[3]==300 and line.start[4]==-240)
+available=true;ticker.fn();assert(shown()==2 and not lines[1].shown)
+assert(lines[2].start[3]==100 and lines[2].start[4]==-120 and lines[2].finish[3]==500)
+px,py=.3,.4;ticker.fn();assert(lines[2].start[3]==300 and lines[2].start[4]==-240)
 m.zoom=2;S.RefreshWaypoint();assert(pin.point[4]==500 and pin.w==12)
-px,py=.499,.6;ticker.fn();assert(not line.shown and pin.shown)
-px,py=.4,.6;ticker.fn();assert(line.shown)
-px=nil;ticker.fn();assert(not line.shown and pin.shown)
-px=.4;overlay=true;S.RefreshWaypoint();assert(not line.shown and not pin.shown and ticker.cancelled)
-overlay=false;S.RefreshWaypoint();assert(line.shown and not ticker.cancelled)
-blocked=true;ticker.fn();assert(ticker.cancelled and not line.shown and not pin.shown)
-blocked=false;S.RefreshWaypoint();pin.scripts.OnClick();assert(not S.db.waypoint and not line.shown and ticker.cancelled)
-print('Waypoint anchor, zoom, movement, arrival, missing data, overlay, combat and removal passed')
+px,py=.499,.6;ticker.fn();assert(shown()==0 and pin.shown)
+px,py=.4,.6;ticker.fn();assert(shown()==2)
+px=nil;ticker.fn();assert(shown()==0 and pin.shown)
+px=.4;overlay=true;S.RefreshWaypoint();assert(shown()==0 and not pin.shown and ticker.cancelled)
+overlay=false;S.RefreshWaypoint();assert(shown()==2 and not ticker.cancelled)
+blocked=true;ticker.fn();assert(ticker.cancelled and shown()==0 and not pin.shown)
+blocked=false;S.RefreshWaypoint();pin.scripts.OnClick();assert(not S.db.waypoint and shown()==0 and ticker.cancelled)
+print('Waypoint anchor, zoom, walking route, no straight fallback, arrival, missing data, overlay, combat and removal passed')

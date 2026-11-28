@@ -2,7 +2,7 @@ local _, S = ...
 local ARROW = "Interface\\Minimap\\MinimapArrow"
 local ticker, line, routeFrame
 local routeLines={}
-local routeStatus="Direct direction"
+local routeStatus="No walking route available"
 local function hideRoute() for _,l in ipairs(routeLines) do l:Hide() end end
 local function tint(texture,enabled)
     if enabled then texture:SetVertexColor(.38,1,.29) else texture:SetVertexColor(.47,.47,.43) end
@@ -66,7 +66,8 @@ function S.RefreshWaypointPath()
     if not line then return end
     local px,py=S.Player(p.mapID)
     local d,yards=distance(px,py,p)
-    if not d or d<=(yards and 10 or .003) then
+    if not d or d==0 then
+        routeStatus=not d and "Player position unavailable" or "At waypoint coordinates"
         line:Hide(); hideRoute(); if S.ResetWalkRoute then S.ResetWalkRoute() end; return
     end
     local canvas=m:GetCanvas()
@@ -74,15 +75,22 @@ function S.RefreshWaypointPath()
     local ax,ay,_,thickness=S.WaypointGeometry(w,h,z,px,py)
     local bx,by=S.WaypointGeometry(w,h,z,p.x,p.y)
     if not ax or not bx then line:Hide(); hideRoute(); return end
-    local points
-    routeStatus="Direct direction only"
+    local points,mw,mh
+    routeStatus="No walking route available"
     if S.GetWalkRoute and C_Map and C_Map.GetMapWorldSize then
-        local ok,mw,mh=pcall(C_Map.GetMapWorldSize,p.mapID)
-        if ok and S.Number(mw) and S.Number(mh) then points,routeStatus=S.GetWalkRoute(p,px,py,mw,mh) end
+        local ok
+        ok,mw,mh=pcall(C_Map.GetMapWorldSize,p.mapID)
+        if ok and S.Number(mw) and S.Number(mh) and mw>0 and mh>0 then points,routeStatus=S.GetWalkRoute(p,px,py,mw,mh) end
     end
     hideRoute()
     if points then
         line:Hide()
+        local remaining=0
+        for i=1,#points-1 do
+            remaining=remaining+S.WaypointRemaining(points[i][1],points[i][2],points[i+1][1],points[i+1][2],mw,mh)
+        end
+        if remaining<=2 and d<=2 and yards then routeStatus="Near waypoint";return end
+        if routeStatus=="walking route" then routeStatus=("Walking route · approx. %d yd"):format(math.floor(remaining+.5)) end
         for i=1,#points-1 do
             local l=routeLines[i]
             if not l then l=routeFrame:CreateLine(nil,"OVERLAY"); routeLines[i]=l end
@@ -92,11 +100,8 @@ function S.RefreshWaypointPath()
         end
         return
     end
-    line:SetColorTexture(.95,.72,.25,.85)
-    line:SetThickness(thickness)
-    line:SetStartPoint("TOPLEFT",routeFrame,ax,ay)
-    line:SetEndPoint("TOPLEFT",routeFrame,bx,by)
-    line:Show()
+    -- No verified route: keep the waypoint visible, never draw a shortcut.
+    line:Hide()
 end
 function S.RefreshWaypoint()
     if not S.pin then return end
@@ -130,7 +135,7 @@ function S.InitWaypoints()
         GameTooltip:SetOwner(self,"ANCHOR_BOTTOMLEFT")
         GameTooltip:SetText("Waypoints: "..(S.db.waypoints and "Enabled" or "Disabled"))
         GameTooltip:AddLine("Click to toggle. Shift-right-click the map to place or move a waypoint.",.9,.9,.9,true)
-        GameTooltip:AddLine("Green: walking route when supported. Gold: direct direction only.",.9,.9,.9,true)
+        GameTooltip:AddLine("Green: walking route when supported. No line when walking data is unavailable.",.9,.9,.9,true)
         GameTooltip:AddLine("Right-click this button or your marker to clear it.",.9,.9,.9,true)
         GameTooltip:Show()
     end)
