@@ -5,6 +5,7 @@ on:
     paths:
       - release-request.json
       - source-bootstrap.zip
+      - .github/workflows/release.yml
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -51,17 +52,6 @@ jobs:
         with:
           name: release-assets
           path: dist/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: steps.source.outputs.ready == 'true' && github.event_name != 'pull_request'
-        with:
-          name: verified-source
-          path: |
-            *.go
-            go.mod
-            gui.py
-            SepulcherMaps/
-            CATALOG.md
           if-no-files-found: error
   publish:
     needs: build
