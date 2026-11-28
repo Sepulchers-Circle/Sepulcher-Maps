@@ -1,0 +1,55 @@
+local _,S=...
+local function mapInfo(id)
+    if not S.Number(id) or id<=0 or not C_Map or not C_Map.GetMapInfo then return end
+    local ok,info=pcall(C_Map.GetMapInfo,id)
+    if ok and type(info)=="table" and (not issecretvalue or not issecretvalue(info)) then return info end
+end
+local function isType(info,name,fallback)
+    local kind=info and info.mapType
+    return S.Number(kind) and kind==((Enum and Enum.UIMapType and Enum.UIMapType[name]) or fallback)
+end
+local function isDungeon(info) return isType(info,"Dungeon",4) or isType(info,"Micro",5) end
+local function hasArt(id)
+    if not mapInfo(id) or not C_Map.GetMapArtLayers then return false end
+    local ok,layers=pcall(C_Map.GetMapArtLayers,id)
+    return ok and type(layers)=="table" and (not issecretvalue or not issecretvalue(layers)) and #layers>0
+end
+-- Follow the actual map hierarchy rather than guessing a dungeon entrance.
+function S.DungeonParentZone(id)
+    if not isDungeon(mapInfo(id)) then return end
+    local visited={[id]=true}
+    for _=1,16 do
+        local info=mapInfo(id); local parent=info and info.parentMapID
+        if not S.Number(parent) or parent<=0 or visited[parent] then return end
+        local p=mapInfo(parent)
+        if isType(p,"Zone",3) and hasArt(parent) then return parent end
+        if not isDungeon(p) then return end
+        visited[parent]=true; id=parent
+    end
+end
+function S.OpenPlayerDungeon(map)
+    if S.Blocked() or not IsInInstance or not C_Map or not C_Map.GetBestMapForUnit then return end
+    local inside,kind=IsInInstance()
+    if not inside or (kind~="party" and kind~="raid") then return end
+    local ok,id=pcall(C_Map.GetBestMapForUnit,"player")
+    if not ok or not S.Number(id) or not isDungeon(mapInfo(id)) or not hasArt(id) then return end
+    if map:GetMapID()~=id then map:SetMapID(id) end
+end
+function S.InstallDungeonNavigation(map)
+    if not map.AddCanvasClickHandler then return end
+    map:AddCanvasClickHandler(function(m,button,x,y)
+        if button~="RightButton" or (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown()) or S.Blocked() then return false end
+        local zone=S.DungeonParentZone(m:GetMapID())
+        if not zone then return false end -- Let Blizzard handle the native parent if no zone is exposed.
+        m:SetMapID(zone); return true
+    end,50)
+end
+function S.ResetMapZoom(map)
+    if S.Blocked() then return end
+    local c=map:GetCanvasContainer()
+    local lo=S.ZoomBounds(c,false)
+    if not lo or not c.InstantPanAndZoom then return end
+    c:InstantPanAndZoom(lo,.5,.5,true)
+    if c.SetZoomTarget then c:SetZoomTarget(lo) end
+    if map.OnCanvasPanChanged then map:OnCanvasPanChanged() end
+end
