@@ -1,14 +1,14 @@
 local _, S = ...
 function S.InitSettings()
     local panel=CreateFrame("Frame",nil,S.map,"BackdropTemplate")
-    panel:SetSize(242,380); panel:SetPoint("TOPRIGHT",S.toolbar,"BOTTOMRIGHT",0,-4)
+    panel:SetSize(242,407); panel:SetPoint("TOPRIGHT",S.toolbar,"BOTTOMRIGHT",0,-4)
     panel:SetFrameLevel(S.toolbar:GetFrameLevel()+10); panel:EnableMouse(true)
     panel:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=14,insets={left=3,right=3,top=3,bottom=3}})
     panel:SetBackdropColor(.09,.065,.04,.98); panel:SetBackdropBorderColor(.67,.51,.29,1)
     local title=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); title:SetPoint("TOPLEFT",12,-12); title:SetText("Sepulcher Maps")
     local close=S.Button(panel,"X",24); close:SetPoint("TOPRIGHT",-7,-7); close:SetScript("OnClick",function() panel:Hide() end)
     local checks={}
-    local labels={{"coordinates","Player and cursor coordinates"},{"smoothZoom","Fast cursor zoom"},{"movable","Move and resize window"},{"waypoints","Personal waypoints"},{"dungeonArt","Dungeon artwork"}}
+    local labels={{"coordinates","Player and cursor coordinates"},{"smoothZoom","Fast cursor zoom"},{"movable","Move and resize window"},{"waypoints","Personal waypoints"},{"dungeonArt","Dungeon artwork"},{"zoneLevels","Zone level ranges"}}
     for i,entry in ipairs(labels) do
         local key,label=entry[1],entry[2]
         local check=CreateFrame("CheckButton",nil,panel,"UICheckButtonTemplate"); check:SetSize(24,24); check:SetPoint("TOPLEFT",9,-32-(i-1)*27)
@@ -19,24 +19,24 @@ function S.InitSettings()
         end)
         checks[key]=check
     end
-    local opacity=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); opacity:SetPoint("TOPLEFT",13,-173)
-    local down=S.Button(panel,"-",26); down:SetPoint("TOPRIGHT",-42,-168)
+    local opacity=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); opacity:SetPoint("TOPLEFT",13,-200)
+    local down=S.Button(panel,"-",26); down:SetPoint("TOPRIGHT",-42,-195)
     local up=S.Button(panel,"+",26); up:SetPoint("LEFT",down,"RIGHT",3,0)
     local function change(amount)
         if S.Blocked() then return end
         S.db.opacity=math.max(.55,math.min(1,S.db.opacity+amount)); S.Apply()
     end
     down:SetScript("OnClick",function() change(-.05) end); up:SetScript("OnClick",function() change(.05) end)
-    local reset=S.Button(panel,"Reset layout",110); reset:SetPoint("TOPLEFT",12,-201)
+    local reset=S.Button(panel,"Reset layout",110); reset:SetPoint("TOPLEFT",12,-228)
     reset:SetScript("OnClick",function()
         if S.Blocked() then return end
         S.db.size,S.db.position=nil,nil; S.ResetLayout()
     end)
-    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.1-alpha.1  |  Forever")
-    local updateTitle=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); updateTitle:SetPoint("TOPLEFT",12,-237); updateTitle:SetText("Update Companion")
-    local updateText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); updateText:SetPoint("TOPLEFT",12,-255); updateText:SetWidth(218); updateText:SetJustifyH("LEFT"); updateText:SetWordWrap(true)
-    local checked=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); checked:SetPoint("TOPLEFT",12,-303); checked:SetWidth(218); checked:SetJustifyH("LEFT")
-    local checkUpdate=S.Button(panel,"Check",95); checkUpdate:SetPoint("TOPLEFT",12,-324)
+    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.2-alpha.1  |  Forever")
+    local updateTitle=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); updateTitle:SetPoint("TOPLEFT",12,-264); updateTitle:SetText("Update Companion")
+    local updateText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); updateText:SetPoint("TOPLEFT",12,-282); updateText:SetWidth(218); updateText:SetJustifyH("LEFT"); updateText:SetWordWrap(true)
+    local checked=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); checked:SetPoint("TOPLEFT",12,-330); checked:SetWidth(218); checked:SetJustifyH("LEFT")
+    local checkUpdate=S.Button(panel,"Check",95); checkUpdate:SetPoint("TOPLEFT",12,-351)
     local installUpdate=S.Button(panel,"Queue update",117); installUpdate:SetPoint("LEFT",checkUpdate,"RIGHT",5,0)
     local function syncUpdate()
         local u=S.updateStatus or {}

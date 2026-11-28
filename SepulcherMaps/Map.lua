@@ -132,6 +132,7 @@ function S.Apply()
     if S.RefreshWaypoint then S.RefreshWaypoint() end
     if S.SyncSettings then S.SyncSettings() end
     if S.RefreshDungeonArt then S.RefreshDungeonArt() end
+    if S.RefreshZoneLevels then S.RefreshZoneLevels() end
 end
 function S.InitMap(map)
     S.map=map; S.baseWidth=map:GetWidth(); S.baseHeight=map:GetHeight(); S.baseZoom=map:GetCanvasContainer().mouseWheelZoomMode or MAP_CANVAS_MOUSE_WHEEL_ZOOM_BEHAVIOR_FULL
@@ -196,6 +197,7 @@ function S.InitMap(map)
         if S.settings then S.settings:Hide() end
         if S.pin then S.pin:Hide() end
         if S.HideDungeonArt then S.HideDungeonArt() end
+        if S.HideZoneLevels then S.HideZoneLevels() end
         if not S.Combat() then
             S.RemoveZoomExtension(canvas)
             if S.baseZoom and map.SetMouseWheelZoomMode then map:SetMouseWheelZoomMode(S.baseZoom) end

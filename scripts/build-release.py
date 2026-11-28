@@ -53,6 +53,7 @@ else:
         raise SystemExit("Invalid embedded addon version")
     run("git", "archive", "--format=zip", "--output=bootstrap.zip", "refs/tags/v"+embedded, "SepulcherMaps")
 run("lua5.1", "tests/dungeon-art.lua")
+run("lua5.1", "tests/zone-levels.lua")
 run("python3", "-m", "py_compile", "gui.py")
 run("go", "test", "./...")
 run("go", "vet", "./...")
