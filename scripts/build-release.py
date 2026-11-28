@@ -28,10 +28,10 @@ if re.search(r'^const companionVersion = "([^"]+)"', source, re.M).group(1) != c
 # The owner-approved illustration is required for this version. Validate the
 # exact prepared asset rather than publishing a broken or substituted image.
 if addon == "0.1.3-alpha.6":
-    art = Path("SepulcherMaps/KroldokIllustrated.tga")
+    art = Path("SepulcherMaps/KroldokIllustrated.blp")
     if not art.is_file():
-        raise SystemExit("KroldokIllustrated.tga must be uploaded before publishing alpha.6")
-    if hashlib.sha256(art.read_bytes()).hexdigest() != "1d22c20d0a3e963464a76a1d2a30b1e41fff12b3907c886523b2738ce901349b":
+        raise SystemExit("KroldokIllustrated.blp must be uploaded before publishing alpha.6")
+    if hashlib.sha256(art.read_bytes()).hexdigest() != "b4e0da1fcbb60643c01b530b9cfc851d5c6b64d29ef413ba1e9cfec13a63cd08":
         raise SystemExit("Krol'dok illustration SHA-256 mismatch")
 out = Path("dist")
 out.mkdir(exist_ok=True)

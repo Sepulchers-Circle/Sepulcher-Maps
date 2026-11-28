@@ -167,7 +167,7 @@ local s0=starts
 assert(S.ToggleInstanceIllustration())
 assert(stops==baseline+1 and starts==s0)
 local art=textures[#textures]
-assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.tga" and art.shown)
+assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp" and art.shown)
 assert(S.ToggleInstanceIllustration())
 assert(starts==s0+1 and not art.shown and not art.texture)
 local original=art.SetTexture

@@ -3,7 +3,7 @@ local panel, viewport, paper, title, status, prev, nextFloor, close, tiles
 local floorList, floorIndex, mapName, instanceID
 local fitScale, zoom, drag
 local illustration, illustrationButton, illustrated
-local ILLUSTRATION_PATH="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.tga"
+local ILLUSTRATION_PATH="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp"
 local ILLUSTRATION_UV=789/1024
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
