@@ -26,3 +26,6 @@ Custom reference player markers use Blizzard's UI-WorldMapArrow atlas when headi
 
 ## Alpha 11 — no illustrated-map gaps
 Illustrated dungeon artwork fills the entire native canvas with independently fitted horizontal and vertical dimensions at 100% zoom. This deliberately trades aspect-ratio preservation for edge-to-edge coverage without cutting off any dungeon geometry. Native Reference mode retains its original aspect ratio and calibration. Zoom keeps cursor-relative offsets in both axes; resize resets to the current viewport. Existing BLP and UV crop unchanged. Live verification remains required.
+
+## Alpha 12 — native player arrow display
+Krol'dok's calibrated Reference view attempts the same documented UnitPositionFrame display API used by Blizzard's world map, with a public map display-info gate, exact static crop transform and clipped frame. Player-only mode does not query Lua player coordinates when native rendering is configured; the client determines whether it draws a marker. Existing direct position rendering remains a fallback if native frame creation/configuration fails. No native positions are inspected. Illustrated mode is still not calibrated and requires a matching Reference screenshot for landmark registration. Mock tests exercise static geometry, native frame setup, visibility and cleanup; in-game verification is required.

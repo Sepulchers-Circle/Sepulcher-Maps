@@ -4,6 +4,7 @@ local _, S = ...
 -- combat logs, subzones, network messages, or any other location proxy.
 local context, timer
 local pool={}
+local nativePin
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
 local function call(fn,...)
     if type(fn)~="function" then return end
@@ -55,8 +56,57 @@ local function hide(pin)
     if GameTooltip and GameTooltip:IsOwned(pin) then GameTooltip:Hide() end
     pin:Hide(); pin.unit=nil
 end
+local function hideNative()
+    if nativePin then nativePin:Hide() end
+end
 local function hideAll()
+    hideNative()
     for _,pin in pairs(pool) do hide(pin) end
+end
+-- Use the same documented map-display gate as Blizzard's GroupMembersPin.
+-- Never extract positions or inspect the native renderer's internal state.
+local function iconsAllowed(mapID)
+    if not C_Map or type(C_Map.GetMapDisplayInfo)~="function" then return false end
+    local ok,hidden=pcall(C_Map.GetMapDisplayInfo,mapID)
+    return ok and safe(hidden) and (hidden==false or hidden==nil)
+end
+function S.NativePlayerFrameGeometry(cal,w,h)
+    if type(cal)~="table" or not S.Point(cal[1],cal[2]) or not S.Point(cal[3],cal[4]) or cal[3]-cal[1]<.001 or cal[4]-cal[2]<.001 or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return end
+    local fw,fh=w/(cal[3]-cal[1]),h/(cal[4]-cal[2])
+    return fw,fh,-cal[1]*fw,cal[2]*fh
+end
+local function renderNative(c)
+    -- The frame spans the original public map extent and is clipped to
+    -- the calibrated reference. This is ordinary client-side map drawing,
+    -- not a request for or a reconstruction of restricted coordinates.
+    if not iconsAllowed(c.floor.positionMap) or not c.paper.SetClipsChildren then return false end
+    local w,h=c.paper:GetSize()
+    local fw,fh,x,y=S.NativePlayerFrameGeometry(c.calibration,w,h)
+    if not fw then return false end
+    if not nativePin or nativePin:GetParent()~=c.paper then
+        hideNative()
+        local ok,p=pcall(CreateFrame,"UnitPositionFrame",nil,c.paper)
+        if not ok or not p then return false end
+        nativePin=p; nativePin:Hide()
+    end
+    local ok=pcall(function()
+        c.paper:SetClipsChildren(true)
+        nativePin:EnableMouse(false)
+        nativePin:SetFrameLevel(c.paper:GetFrameLevel()+6)
+        nativePin:ClearAllPoints()
+        nativePin:SetPoint("TOPLEFT",c.paper,"TOPLEFT",x,y)
+        nativePin:SetSize(fw,fh)
+        if c.nativeMap~=c.floor.positionMap then
+            nativePin:SetUiMapID(c.floor.positionMap)
+            nativePin:ClearUnits()
+            nativePin:AddUnit("player","UI-WorldMapArrow",27,27,1,1,1,1,7,true)
+            nativePin:FinalizeUnits()
+            c.nativeMap=c.floor.positionMap
+        end
+        nativePin:Show()
+    end)
+    if not ok then hideNative(); c.nativeMap=nil; return false end
+    return true
 end
 function S.StopFloorMarkers()
     if timer then timer:Cancel(); timer=nil end
@@ -137,11 +187,26 @@ function S.RefreshFloorMarkers()
         if timer then timer:Cancel(); timer=nil end
         return
     end
-    local x,y=S.ReadFloorUnit(c.floor.positionMap,"player")
-    if not x then hideAll(); label(c,"player position unavailable"); return end
+    -- Respect the native map's explicit icon visibility policy.
+    if C_Map and C_Map.GetMapDisplayInfo and not iconsAllowed(c.floor.positionMap) then
+        hideAll(); label(c,"player icons unavailable"); return
+    end
     if not c.calibration then c.calibration=S.CalibrateFloor(c.floor) end
     if not c.calibration then hideAll(); label(c,"map calibration unavailable"); return end
-    if not place(c,"player",x,y) then hideAll(); label(c,"position outside reference"); return end
+    local native=renderNative(c)
+    if native then
+        if pool.player then hide(pool.player) end
+        if not S.db.floorPartyMarkers then
+            for unit,pin in pairs(pool) do if unit~="player" then hide(pin) end end
+            label(c,"native player arrow (when available)")
+            return
+        end
+    else
+        hideNative()
+        local x,y=S.ReadFloorUnit(c.floor.positionMap,"player")
+        if not x then hideAll(); label(c,"player position unavailable"); return end
+        if not place(c,"player",x,y) then hideAll(); label(c,"position outside reference"); return end
+    end
     local count=0
     for i=1,4 do
         local unit="party"..i
@@ -153,7 +218,8 @@ function S.RefreshFloorMarkers()
             elseif pool[unit] then hide(pool[unit]) end
         elseif pool[unit] then hide(pool[unit]) end
     end
-    if S.db.floorPartyMarkers then label(c,("you + %d party"):format(count)) else label(c,"player position") end
+    if native then label(c,("native player arrow · %d party"):format(count))
+    elseif S.db.floorPartyMarkers then label(c,("you + %d party"):format(count)) else label(c,"player position") end
 end
 function S.StartFloorMarkers(paper,status,gameID,floor,base)
     S.StopFloorMarkers()

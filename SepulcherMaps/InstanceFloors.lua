@@ -158,7 +158,7 @@ local function showIllustration(index)
     illustrationButton:SetText("Reference"); illustrationButton:Show()
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
-    status:SetText("Illustrated map · Reference for player marker")
+    status:SetText("Illustrated map · Reference for native player arrow")
     illustration:Show(); showPanel(); layout(true)
     return true
 end

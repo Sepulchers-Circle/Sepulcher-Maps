@@ -78,3 +78,34 @@ assert(report:find("Riverglades player position: unavailable",1,true))
 blocked=true
 assert(S.PlayerMarkerDiagnostic()=="Unavailable during combat or Edit Mode.")
 print("Independent party toggle, player-only query count and public API diagnostics passed")
+
+
+-- Native renderer is display-only and must not need readable Lua positions.
+blocked=false; player=nil; S.db.floorMarkers=true; S.db.floorPartyMarkers=false
+local fw,fh,ox,oy=S.NativePlayerFrameGeometry({.25,.25,.75,.75},600,400)
+assert(fw==1200 and fh==800 and ox==-300 and oy==200)
+assert(not S.NativePlayerFrameGeometry({.25,.25,.25,.75},600,400))
+local native,adds,finals,clips= nil,0,0,false
+paper.SetClipsChildren=function(_,v)clips=v end
+local originalCreate=CreateFrame
+CreateFrame=function(kind,_,parent)
+    if kind~="UnitPositionFrame" then return originalCreate() end
+    native=widget()
+    function native:GetParent()return parent end
+    function native:SetUiMapID(id)assert(id==2548)end
+    function native:ClearUnits()end
+    function native:AddUnit(unit,atlas,_,_,_,_,_,_,_,facing)assert(unit=="player" and atlas=="UI-WorldMapArrow" and facing==true);adds=adds+1 end
+    function native:FinalizeUnits()finals=finals+1 end
+    return native
+end
+C_Map.GetMapDisplayInfo=function(id)assert(id==2548);return false end
+local n=reads
+S.StartFloorMarkers(paper,status,3039,floor,"Reference")
+assert(native and native.shown and clips and adds==1 and finals==1 and reads==n)
+tick.fn();assert(adds==1 and reads==n)
+C_Map.GetMapDisplayInfo=function()return true end
+tick.fn();assert(not native.shown and reads==n)
+C_Map.GetMapDisplayInfo=function()return false end
+tick.fn();assert(native.shown)
+S.StopFloorMarkers();assert(not native.shown and tick.cancelled)
+print("Native player rendering, static crop geometry, no coordinate read, display policy and cleanup passed")
