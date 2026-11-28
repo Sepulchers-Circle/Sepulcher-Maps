@@ -12,17 +12,17 @@ def gh(*args):
     return subprocess.check_output(["gh", *args], text=True).strip()
 
 def find(tag):
-    releases = json.loads(gh("release", "list", "--limit", "100", "--json", "tagName,isDraft"))
-    return next((r for r in releases if r["tagName"] == tag), None)
+    pages = json.loads(gh("api", "repos/{owner}/{repo}/releases?per_page=100", "--paginate", "--slurp"))
+    return next((r for page in pages for r in page if r["tag_name"] == tag), None)
 
 def publish(tag, asset, title, pre):
     if not asset.is_file():
         raise SystemExit(f"Missing artifact: {asset}")
     existing = find(tag)
     if existing:
-        if existing["isDraft"]:
+        if existing["draft"]:
             raise SystemExit(f"Draft {tag} already exists. Inspect/delete it before retrying; no asset is overwritten.")
-        info = json.loads(gh("release", "view", tag, "--json", "assets,isDraft"))
+        info = existing
         if not any(a["name"] == asset.name for a in info["assets"]):
             raise SystemExit(f"Published release {tag} is missing expected asset; refusing overwrite.")
         print(f"{tag} already published; leaving it untouched.")
@@ -34,14 +34,17 @@ def publish(tag, asset, title, pre):
        "--title", title, "--notes", "Automated build from validated repository source.", *flags)
     digest = "sha256:" + hashlib.sha256(asset.read_bytes()).hexdigest()
     for _ in range(12):
-        details = json.loads(gh("api", f"repos/{{owner}}/{{repo}}/releases/tags/{tag}"))
-        matches = [a for a in details["assets"] if a["name"] == asset.name]
+        details = find(tag) or {}
+        matches = [a for a in details.get("assets", []) if a["name"] == asset.name]
         if matches and matches[0].get("digest") == digest and matches[0]["size"] == asset.stat().st_size:
             break
         time.sleep(5)
     else:
         raise SystemExit(f"GitHub digest missing or mismatched for {asset.name}; draft left unpublished.")
-    gh("release", "edit", tag, "--draft=false", *flags)
+    latest = "false" if tag.startswith("companion-") or pre else "true"
+    published = json.loads(gh("api", "--method", "PATCH", f"repos/{{owner}}/{{repo}}/releases/{details['id']}", "-F", "draft=false", "-f", f"make_latest={latest}"))
+    if published["draft"]:
+        raise SystemExit(f"{tag} still draft")
     print(f"Published {tag}: {asset.name}")
 
 maps = request["maps"]
