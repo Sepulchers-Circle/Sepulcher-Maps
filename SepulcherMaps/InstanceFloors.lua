@@ -78,21 +78,22 @@ function S.HideInstanceFloor(silent)
     geometry,fitScale,zoom=nil,nil,nil
     if was and not silent and S.map:IsShown() and not S.Blocked() then S.Apply() end
 end
--- The scroll child includes symmetric letterboxing on axes where the art
--- is smaller than the viewport. The paper itself is exactly the visible
--- image; marker coordinates remain normalized to paper, never to padding.
-function S.FloorFitGeometry(w,h,aw,ah,z)
+-- Illustrated maps fill the canvas on both axes, like native zone art.
+-- Keep the calibrated reference's original aspect ratio for navigation.
+-- Both modes retain the complete map; never crop the entrance or paths.
+function S.FloorFitGeometry(w,h,aw,ah,z,fill)
     if not S.Number(w) or not S.Number(h) or not S.Number(aw) or not S.Number(ah) or not S.Number(z) or w<=0 or h<=0 or aw<=0 or ah<=0 or z<1 then return end
     local fit=math.min(w/aw,h/ah)
     local s=fit*z
     local iw,ih=aw*s,ah*s
+    if fill then iw,ih=w*z,h*z end
     local cw,ch=math.max(w,iw),math.max(h,ih)
-    return {fit=fit,scale=s,iw=iw,ih=ih,cw=cw,ch=ch,x=(cw-iw)/2,y=(ch-ih)/2,maxX=cw-w,maxY=ch-h}
+    return {fit=fit,scale=s,scaleX=iw/aw,scaleY=ih/ah,iw=iw,ih=ih,cw=cw,ch=ch,x=(cw-iw)/2,y=(ch-ih)/2,maxX=cw-w,maxY=ch-h}
 end
 function S.FloorZoomOffset(old,new,hx,hy,x,y)
-    local ratio=new.scale/old.scale
-    return clamp((hx+x-old.x)*ratio+new.x-x,0,new.maxX),
-           clamp((hy+y-old.y)*ratio+new.y-y,0,new.maxY)
+    local rx,ry=new.scaleX/old.scaleX,new.scaleY/old.scaleY
+    return clamp((hx+x-old.x)*rx+new.x-x,0,new.maxX),
+           clamp((hy+y-old.y)*ry+new.y-y,0,new.maxY)
 end
 local function scrollTo(x,y)
     if not geometry then return end
@@ -105,7 +106,7 @@ local function layout(reset)
     if reset then zoom=1 end
     local aw,ah=W,H
     if illustrated then aw,ah=ILLUSTRATION_W,ILLUSTRATION_H end
-    local g=S.FloorFitGeometry(w,h,aw,ah,zoom or 1)
+    local g=S.FloorFitGeometry(w,h,aw,ah,zoom or 1,illustrated)
     if not g then return end
     geometry,fitScale=g,g.fit
     local s=g.scale

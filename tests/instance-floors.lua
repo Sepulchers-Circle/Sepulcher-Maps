@@ -172,21 +172,29 @@ local s0=starts
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
 assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp" and art.shown and starts==s0)
 local function near(a,b)return math.abs(a-b)<.00001 end
--- Wide, narrow and tall views: full image at 100%, symmetric letterbox.
-local g=S.FloorFitGeometry(600,400,1024,789,1)
-assert(near(g.ih,400) and near(g.iw,400*1024/789) and near(g.x,(600-g.iw)/2) and g.y==0)
+-- Illustration must cover the full viewport, retaining all UVs.
+-- The reported screenshot was approximately 1040x690; no side strips.
+local g=S.FloorFitGeometry(1040,690,1024,789,1,true)
+assert(near(g.iw,1040) and near(g.ih,690) and g.x==0 and g.y==0 and g.maxX==0 and g.maxY==0)
+g=S.FloorFitGeometry(600,400,1024,789,1,true)
+assert(near(g.iw,600) and near(g.ih,400) and g.x==0 and g.y==0)
 assert(near(art.width,g.iw) and near(art.height,g.ih))
 assert(near(viewport.child.width,600) and near(viewport.child.height,400))
 assert(viewport.h==0 and viewport.v==0)
 viewport:SetSize(300,600); viewport.scripts.OnSizeChanged()
-g=S.FloorFitGeometry(300,600,1024,789,1)
-assert(near(art.width,300) and near(art.height,300*789/1024) and g.x==0 and g.y>0)
+g=S.FloorFitGeometry(300,600,1024,789,1,true)
+assert(near(art.width,300) and near(art.height,600) and g.x==0 and g.y==0)
 assert(viewport.h==0 and viewport.v==0)
 viewport:SetSize(600,400); viewport.scripts.OnSizeChanged()
-g=S.FloorFitGeometry(600,400,1024,789,1)
-local z=S.FloorFitGeometry(600,400,1024,789,1.45)
+g=S.FloorFitGeometry(600,400,1024,789,1,true)
+local z=S.FloorFitGeometry(600,400,1024,789,1.45,true)
 local x,y=S.FloorZoomOffset(g,z,0,0,300,200)
 assert(near(x,z.maxX/2) and near(y,z.maxY/2))
+local offX,offY=S.FloorZoomOffset(g,z,0,0,100,75)
+assert(near(offX,45) and near(offY,33.75))
+-- Native references still fit uniformly, without stretching calibration.
+local ref=S.FloorFitGeometry(600,400,1002,668,1,false)
+assert(near(ref.scaleX,ref.scaleY))
 GetCursorPosition=function()return 300,200 end
 viewport.scripts.OnMouseWheel(viewport,1)
 assert(near(viewport.h,x) and near(viewport.v,y))

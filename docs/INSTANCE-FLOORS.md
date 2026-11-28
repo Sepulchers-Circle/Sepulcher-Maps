@@ -23,3 +23,6 @@ The dungeon panel now anchors directly to all four native canvas edges; no dark 
 
 ## Alpha 10 — player arrow priority
 Custom reference player markers use Blizzard's UI-WorldMapArrow atlas when heading is readable, a position dot otherwise. The party option is separate, default off. `/sm player` reports public minimap/player map IDs, direct position availability and Krol'dok reference calibration/bounds status; it does not log coordinates or infer restricted data. Illustrated Krol'dok still lacks verified coordinate alignment, so its reference mode is the only custom view with experimental live positioning. Tests mock availability, not actual in-game position access.
+
+## Alpha 11 — no illustrated-map gaps
+Illustrated dungeon artwork fills the entire native canvas with independently fitted horizontal and vertical dimensions at 100% zoom. This deliberately trades aspect-ratio preservation for edge-to-edge coverage without cutting off any dungeon geometry. Native Reference mode retains its original aspect ratio and calibration. Zoom keeps cursor-relative offsets in both axes; resize resets to the current viewport. Existing BLP and UV crop unchanged. Live verification remains required.
