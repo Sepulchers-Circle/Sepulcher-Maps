@@ -14,7 +14,10 @@ function S.Button(parent,text,width)
 end
 local function minimized()
     if S.NativeOwnsWindow(S.map) then return false end
-    return S.map.IsMinimized and S.map:IsMinimized() or not (S.map.IsMaximized and S.map:IsMaximized())
+    if S.map.IsMaximized and S.map:IsMaximized() then return false end
+    -- IsMinimized can be false before the native display state initializes.
+    -- The window is eligible unless explicitly maximized or native-owned.
+    return true
 end
 local function ratio() return S.map:GetEffectiveScale()/UIParent:GetEffectiveScale() end
 local function capturePosition()
@@ -30,9 +33,16 @@ function S.WindowBounds(screenW,screenH,questW)
     local maxW,maxH=math.max(1,screenW-20),math.max(1,screenH-20)
     return math.min(maxW,math.max(560,(questW or 0)+360)),math.min(maxH,350),maxW,maxH
 end
-local function boundedSize(w,h)
+function S.ResizeTarget(startW,startH,startX,startY,x,y,scale,minW,minH,maxW,maxH)
+    if not S.Number(startW) or not S.Number(startH) or not S.Number(startX) or not S.Number(startY) or not S.Number(x) or not S.Number(y) or not S.Number(scale) or scale<=0 then return end
+    return clamp(startW+(x-startX)/scale,minW,maxW),clamp(startH-(y-startY)/scale,minH,maxH)
+end
+local function windowBounds()
     local m=S.map; local r=ratio()
-    local minW,minH,maxW,maxH=S.WindowBounds(UIParent:GetWidth()/r,UIParent:GetHeight()/r,m.QuestLog and m.QuestLog:IsShown() and m.questLogWidth or 0)
+    return S.WindowBounds(UIParent:GetWidth()/r,UIParent:GetHeight()/r,m.QuestLog and m.QuestLog:IsShown() and m.questLogWidth or 0)
+end
+local function boundedSize(w,h)
+    local minW,minH,maxW,maxH=windowBounds()
     return clamp(w,minW,maxW),clamp(h,minH,maxH)
 end
 local function fitCanvas()
@@ -128,10 +138,11 @@ function S.Apply()
         if zoom and m.SetMouseWheelZoomMode then m:SetMouseWheelZoomMode(zoom) end
         -- Fade the artwork container only; buttons and text remain readable.
         m:GetCanvasContainer():SetAlpha(S.db.opacity)
-        if S.moveButton then
-            local show=S.db.movable and minimized()
-            S.moveButton:SetShown(show); S.resizeButton:SetShown(show)
-        end
+    end
+    if S.moveButton then
+        local show=not S.Blocked() and S.db.movable and minimized()
+        if show and S.RaiseResizeHandle then S.RaiseResizeHandle() end
+        S.moveButton:SetShown(show); S.resizeButton:SetShown(show)
     end
     updateTicker()
     if S.RefreshWaypoint then S.RefreshWaypoint() end
@@ -157,40 +168,64 @@ function S.InitMap(map)
     move:SetScript("OnDragStart",function() if not S.Blocked() and S.db.movable and minimized() then map:SetMovable(true); map:StartMoving(); S.moving=true end end)
     local function stopMove() if S.moving then map:StopMovingOrSizing(); S.moving=false; if not S.Blocked() then map:SetUserPlaced(false); capturePosition() end end end
     move:SetScript("OnDragStop",stopMove); move:SetScript("OnHide",stopMove)
-    local resize=CreateFrame("Button",nil,map); resize:SetSize(20,20); resize:SetPoint("BOTTOMRIGHT",map,"BOTTOMRIGHT",-3,3)
-    resize:SetFrameLevel(map:GetFrameLevel()+40); resize:RegisterForDrag("LeftButton"); S.resizeButton=resize
+    -- WorldMapFrame.BorderFrame has HIGH strata in Forever. A handle
+    -- inheriting the map's lower strata can be visible underneath yet
+    -- never receive mouse input. Keep this tiny control above its own
+    -- window chrome and quest log without raising the whole map.
+    local resize=CreateFrame("Button",nil,map)
+    resize:SetSize(24,24); resize:SetPoint("BOTTOMRIGHT",map,"BOTTOMRIGHT",-2,2)
+    resize:EnableMouse(true); S.resizeButton=resize
+    S.RaiseResizeHandle=function()
+        local border=map.BorderFrame
+        local strata=border and border:GetFrameStrata() or map:GetFrameStrata()
+        -- Match the highest local child strata (no global TOOLTIP overlay).
+        local order={BACKGROUND=1,LOW=2,MEDIUM=3,HIGH=4,DIALOG=5,FULLSCREEN=6,FULLSCREEN_DIALOG=7,TOOLTIP=8}
+        local level=map:GetFrameLevel()
+        for _,frame in pairs({border=border,quest=map.QuestLog,floor=S.instanceFloorPanel}) do
+            level=math.max(level,frame:GetFrameLevel())
+            local s=frame:GetFrameStrata()
+            if (order[s] or 0)>(order[strata] or 0) then strata=s end
+        end
+        if (order[map:GetFrameStrata()] or 0)>(order[strata] or 0) then strata=map:GetFrameStrata() end
+        resize:SetFrameStrata(strata); resize:SetFrameLevel(level+30)
+    end
+    S.RaiseResizeHandle()
     resize:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     resize:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     resize:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    tooltip(resize,"Resize map","Drag the lower-right corner to resize the map and quest log.")
+    tooltip(resize,"Resize map","Hold and drag this corner to resize the window. The map refits automatically.")
     local startX,startY,startW,startH,elapsed
     local function stopResize(self)
         self:SetScript("OnUpdate",nil)
-        if startX then
+        if startX~=nil then
             startX=nil
-            if not S.Blocked() then
+            if not S.Blocked() and S.db.movable and minimized() then
                 S.db.size={w=map:GetWidth(),h=map:GetHeight()}; capturePosition()
                 fitCanvas()
             end
         end
     end
-    resize:SetScript("OnDragStart",function(self)
-        if S.Blocked() or not S.db.movable or not minimized() then return end
+    resize:SetScript("OnMouseDown",function(self,button)
+        if button~="LeftButton" or S.Blocked() or not S.db.movable or not minimized() then return end
         local left,top=map:GetLeft(),map:GetTop()
-        if not S.Number(left) or not S.Number(top) then return end
         local r=ratio(); local ul,ut=UIParent:GetLeft(),UIParent:GetTop()
-        if not S.Number(ul) or not S.Number(ut) then return end
-        -- Pin the opposite corner so resizing doesn't move the whole window.
+        local x,y=GetCursorPosition(); local w,h=map:GetSize()
+        if not S.Number(left) or not S.Number(top) or not S.Number(r) or r<=0 or not S.Number(ul) or not S.Number(ut) or not S.Number(x) or not S.Number(y) or not S.Number(w) or not S.Number(h) then return end
+        -- Manual size changes only in windowed mode. Keep the native
+        -- opposite corner fixed and leave Edit Mode/fullscreen untouched.
         map:ClearAllPoints(); map:SetPoint("TOPLEFT",UIParent,"TOPLEFT",left-ul/r,top-ut/r)
-        startX,startY=GetCursorPosition(); startW,startH=map:GetSize(); elapsed=0
+        startX,startY,startW,startH,elapsed=x,y,w,h,0
         self:SetScript("OnUpdate",function(b,dt)
-            if S.Blocked() or not minimized() then stopResize(b); return end
-            elapsed=elapsed+dt; if elapsed<.035 then return end; elapsed=0
+            if S.Blocked() or not S.db.movable or not minimized() or (IsMouseButtonDown and not IsMouseButtonDown("LeftButton")) then stopResize(b); return end
+            elapsed=elapsed+dt; if elapsed<.025 then return end; elapsed=0
             local x,y=GetCursorPosition(); local effective=map:GetEffectiveScale()
-            if effective>0 then setWindowSize(startW+(x-startX)/effective,startH-(y-startY)/effective) end
+            local minW,minH,maxW,maxH=windowBounds()
+            local nw,nh=S.ResizeTarget(startW,startH,startX,startY,x,y,effective,minW,minH,maxW,maxH)
+            if nw then setWindowSize(nw,nh) end
         end)
     end)
-    resize:SetScript("OnDragStop",stopResize); resize:SetScript("OnHide",stopResize)
+    resize:SetScript("OnMouseUp",function(self,button) if button=="LeftButton" then stopResize(self) end end)
+    resize:SetScript("OnHide",stopResize)
     local bar=CreateFrame("Frame",nil,map,"BackdropTemplate"); bar:SetSize(250,20); bar:SetPoint("BOTTOM",canvas,"BOTTOM",0,5); bar:SetFrameLevel(canvas:GetFrameLevel()+15)
     bar:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=9,insets={left=2,right=2,top=2,bottom=2}})
     bar:SetBackdropColor(.08,.055,.035,.86); bar:SetBackdropBorderColor(.55,.42,.23,.9)
