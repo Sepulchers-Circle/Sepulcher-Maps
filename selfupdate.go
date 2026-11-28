@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-const companionVersion = "0.4.3"
+const companionVersion = "0.4.4"
 const companionPrefix = "companion-v"
 
 var digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)

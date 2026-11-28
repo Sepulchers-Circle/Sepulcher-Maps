@@ -38,3 +38,6 @@ Optional monitoring now checks every 30 minutes, or 60 minutes after failure, on
 
 ## Companion v0.4.3 — startup/manual only
 Supersedes v0.4.2 monitoring: the checkbox, periodic scheduler and CLI watch option are removed. Startup performs one check for configured addons and one for the companion; subsequent checks or updates are explicit actions only. No retry timers or folder/channel-change polling. In-game queued requests are visible on the next permitted check. Maps alpha 13 only corrects the old in-game watch-mode instruction.
+
+## Companion v0.4.4 — manual check cooldown
+Both check buttons share a local 60-second cooldown following completed operations, including startup and failures. Countdown expiration only re-enables buttons; never polls. Confirmed installs are still immediate. KDE fallback enforces the same check interval. Also removes duplicated GUI source left by the unpublished v0.4.3 build; no validation skipped.
