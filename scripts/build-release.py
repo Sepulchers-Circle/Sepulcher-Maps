@@ -54,6 +54,7 @@ else:
     run("git", "archive", "--format=zip", "--output=bootstrap.zip", "refs/tags/v"+embedded, "SepulcherMaps")
 run("lua5.1", "tests/zone-levels.lua")
 run("lua5.1", "tests/instance-floors.lua")
+run("lua5.1", "tests/travel-pins.lua")
 run("python3", "-m", "py_compile", "gui.py")
 run("go", "test", "./...")
 run("go", "vet", "./...")

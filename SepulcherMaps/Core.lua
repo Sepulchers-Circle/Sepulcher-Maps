@@ -1,6 +1,6 @@
 local NAME, S = ...
 local defaults = { coordinates = true, smoothZoom = true,
-    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true }
+    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true, transportPins = true, entrancePins = true }
 function S.Number(n)
     return (not issecretvalue or not issecretvalue(n)) and type(n) == "number" and n == n and n > -math.huge and n < math.huge
 end
@@ -43,6 +43,7 @@ local function attach()
     S.InitWaypoints()
     S.InitZoneLevels()
     S.InitInstanceFloors()
+    S.InitTravelPins()
     S.InitSettings()
     S.InstallEditModeGuard()
     S.Apply()

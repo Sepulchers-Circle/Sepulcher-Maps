@@ -8,9 +8,9 @@ The complete Maps Alpha 5 and Companion v0.4.0 source files have been imported d
 Repository Actions must be enabled and the publishing job must be allowed `contents: write`. The workflow requests that permission only for publication; build jobs have read access. No personal access token is needed. Follow organization policy for approving workflows.
 
 ## Normal future releases
-1. Work on a feature branch. Make changes to the relevant addon or companion and its tests.
+1. Prepare changes to the relevant addon or companion and its tests. Review before a single atomic commit directly to `main`; no pull requests.
 2. Bump the corresponding source version: `SepulcherMaps/SepulcherMaps.toc` (and matching Lua version if applicable) or `selfupdate.go` (companion version). Update `release-request.json` to match. Keep the unchanged product's version unchanged.
-3. Open a PR. The workflow runs a read-only build and validation. Merge after review and successful checks. A push changing release-request.json to main triggers automatic publishing. The Actions tab also permits a manual run on main.
+3. Commit the version bump and source changes directly to `main`. A push changing release-request.json triggers automated validation and publishing; failure blocks publication. The Actions tab also permits a manual run on main. Never report a release as available until its published tag and asset are verified.
 4. The build validates versions, Lua syntax, Python syntax, Go tests and vet; packages exactly the addon folder and embeds it in the built Linux x64 companion. A failed build cannot publish.
 5. The publish job creates drafts, checks GitHub asset size and SHA-256 metadata, then publishes. Existing published versions are not overwritten. A failed digest check leaves a draft for review; resolve the issue before deleting/retrying that draft. Keep alpha/beta releases marked prerelease.
 6. The installed companion checks the public release feed. Use **Check companion / Update companion** to update the app itself; use the development channel for Maps alpha/beta updates. Only publish new versions when intentionally shipping.
