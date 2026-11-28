@@ -1,6 +1,6 @@
 local NAME, S = ...
 local defaults = { smoothZoom = true,
-    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true, transportPins = true, entrancePins = true, floorMarkers = true, floorPartyMarkers = false }
+    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true, transportPins = true, flightPins = true, entrancePins = true, floorMarkers = true, floorPartyMarkers = false }
 function S.Number(n)
     return (not issecretvalue or not issecretvalue(n)) and type(n) == "number" and n == n and n > -math.huge and n < math.huge
 end
@@ -21,6 +21,17 @@ function S.Player(mapID)
         if p and (not issecretvalue or not issecretvalue(p)) then return p:GetXY() end
     end)
     if ok and S.Point(x,y) then return x,y end
+end
+-- Use the native map's managed pin levels, not canvas-relative guesses.
+function S.MapPinLevel(map,kind)
+    local manager=map.GetPinFrameLevelsManager and map:GetPinFrameLevelsManager()
+    if manager and manager.GetValidFrameLevel then
+        local n=manager:GetValidFrameLevel(kind)
+        local fog=manager:GetValidFrameLevel("PIN_FRAME_LEVEL_FOG_OF_WAR")
+        if S.Number(n) and S.Number(fog) then return math.max(n,fog+1) end
+        if S.Number(n) then return n end
+    end
+    return map:GetCanvas():GetFrameLevel()+40
 end
 local function initializeDB()
     if type(SepulcherMapsDB) ~= "table" then SepulcherMapsDB = {} end

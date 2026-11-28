@@ -87,7 +87,7 @@ local function renderNative(c)
         hideNative()
         local ok,p=pcall(CreateFrame,"UnitPositionFrame",nil,c.paper)
         if not ok or not p then return false end
-        nativePin=p; nativePin:Hide()
+        nativePin=p; nativePin:Hide(); c.nativeMap=nil
     end
     local ok=pcall(function()
         c.paper:SetClipsChildren(true)
@@ -197,17 +197,22 @@ function S.RefreshFloorMarkers()
     end
     if not c.calibration then c.calibration=S.CalibrateFloor(c.floor) end
     if not c.calibration then hideAll(); label(c,"map calibration unavailable"); return end
-    local native=renderNative(c)
+    local x,y=S.ReadFloorUnit(c.positionMap,"player")
+    local native=false
+    if x and S.ProjectFloorMarker(c.calibration,x,y) then
+        hideNative()
+    else
+        native=renderNative(c)
+    end
     if native then
         if pool.player then hide(pool.player) end
         if not S.db.floorPartyMarkers then
             for unit,pin in pairs(pool) do if unit~="player" then hide(pin) end end
-            label(c,"native player arrow (when available)")
+            label(c,"native player arrow requested (client controls visibility)")
             return
         end
     else
         hideNative()
-        local x,y=S.ReadFloorUnit(c.positionMap,"player")
         if not x then hideAll(); label(c,"player position unavailable"); return end
         if not place(c,"player",x,y) then hideAll(); label(c,"position outside reference"); return end
     end

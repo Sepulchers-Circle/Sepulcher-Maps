@@ -102,11 +102,12 @@ end
 C_Map.GetMapDisplayInfo=function(id)assert(id==2548);return false end
 local n=reads
 S.StartFloorMarkers(paper,status,3039,floor,"Reference")
-assert(native and native.shown and clips and adds==1 and finals==1 and reads==n)
-tick.fn();assert(adds==1 and reads==n)
+assert(native and native.shown and clips and adds==1 and finals==1 and reads==n+1)
+tick.fn();assert(adds==1 and reads==n+2)
 C_Map.GetMapDisplayInfo=function()return true end
-tick.fn();assert(not native.shown and reads==n)
+tick.fn();assert(not native.shown and reads==n+2)
 C_Map.GetMapDisplayInfo=function()return false end
 tick.fn();assert(native.shown)
+player=p;tick.fn();assert(not native.shown and frames[1].shown)
 S.StopFloorMarkers();assert(not native.shown and tick.cancelled)
-print("Native player rendering, static crop geometry, no coordinate read, display policy and cleanup passed")
+print("Native renderer fallback, readable position preference, static crop geometry, display policy and cleanup passed")

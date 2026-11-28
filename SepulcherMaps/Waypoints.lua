@@ -14,6 +14,11 @@ local function arrowTexture(t)
     end
     t:SetTexture(ARROW)
 end
+local function raise(m)
+    if not S.MapPinLevel then return end
+    if routeFrame then routeFrame:SetFrameLevel(S.MapPinLevel(m,"PIN_FRAME_LEVEL_MAP_HIGHLIGHT")) end
+    if S.pin then S.pin:SetFrameLevel(S.MapPinLevel(m,"PIN_FRAME_LEVEL_WAYPOINT_LOCATION")) end
+end
 local function stopLine()
     if line then line:Hide() end
     hideRoute()
@@ -57,6 +62,7 @@ end
 function S.RefreshWaypointPath()
     local m,p=active()
     if not m then S.HideWaypoint(); return end
+    raise(m)
     if not line then return end
     local px,py=S.Player(p.mapID)
     local d,yards=distance(px,py,p)
@@ -102,6 +108,7 @@ function S.RefreshWaypoint()
     if not x then S.HideWaypoint(); return end
     S.pin:SetScale(1); S.pin:SetSize(size,size); S.pin:ClearAllPoints()
     S.pin:SetPoint("CENTER",canvas,"TOPLEFT",x,y)
+    raise(m)
     S.pin:Show()
     S.RefreshWaypointPath()
     if line and not ticker and C_Timer and C_Timer.NewTicker then
@@ -160,4 +167,6 @@ function S.InitWaypoints()
     end
     m:HookScript("OnHide",S.HideWaypoint)
     if m.OnMapChanged then hooksecurefunc(m,"OnMapChanged",S.RefreshWaypoint) end
+    if m.OnCanvasScaleChanged then hooksecurefunc(m,"OnCanvasScaleChanged",S.RefreshWaypoint) end
+    if m.OnCanvasSizeChanged then hooksecurefunc(m,"OnCanvasSizeChanged",S.RefreshWaypoint) end
 end

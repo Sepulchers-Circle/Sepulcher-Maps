@@ -146,7 +146,7 @@ function S.TravelProject(id,continent,x,y,sourceMap)
 end
 local labels={boat="Boat",zeppelin="Zeppelin",airship="Airship",tram="Tram",dungeon="Dungeon",raid="Raid"}
 local atlases={boat="Ships_CargoShip-Map",zeppelin="vehicle-air-horde",airship="Ships_CargoShip-Map",tram="TaxiNode_Neutral",dungeon="Dungeon",raid="Raid"}
-local fallback={boat="B",zeppelin="Z",airship="A",tram="T",dungeon="D",raid="R",cluster="+"}
+local fallback={boat="B",zeppelin="Z",airship="A",tram="T",dungeon="D",raid="R",flight="F",cluster="+"}
 local function hide(pin)
     if GameTooltip and GameTooltip:IsOwned(pin) then GameTooltip:Hide() end
     pin:Hide(); pin.group=nil
@@ -176,7 +176,10 @@ local function nativeEntrance(map,entries)
                     -- Native pins are pooled: resolve their current journal
                     -- identity instead of capturing the initial dungeon.
                     local gameID,name,raid=S.DungeonFromJournal(self.journalInstanceID)
-                    if gameID then S.OpenDungeonFromEntrance(gameID,raid,name) end
+                    if gameID then
+                        local x,y=invoke(self.GetPosition,self)
+                        S.OpenTravelGroup({x=x,y=y,items={{x=x,y=y,dungeons={{gameID,name,raid}}}}},self)
+                    end
                 end)
                 if ok then nativeHooks[pin]=true end
             end
@@ -203,11 +206,26 @@ function S.OpenTravelGroup(group,owner)
             S.OpenDungeonFromEntrance(d[1],d[3],d[2])
         end
     end
-    if #list==1 then open(list[1]); return end
+    local cities={}
+    if S.Point(group.x,group.y) and S.map.GetCanvas then
+        local canvas=S.map:GetCanvas(); local w,h=canvas:GetSize(); local z=S.map:GetCanvasScale()
+        if S.Number(w) and S.Number(h) and S.Number(z) and w>0 and h>0 and z>0 then
+            local id=S.map:GetMapID()
+            local links=C_Map and invoke(C_Map.GetMapLinksForMap,id)
+            cities=S.TravelMapChoices(group,w*z,h*z,44,links,id)
+        end
+    end
+    if #list==1 and #cities==0 then open(list[1]); return end
     if MenuUtil and MenuUtil.CreateContextMenu then
         local origin=S.map:GetMapID()
         MenuUtil.CreateContextMenu(owner,function(_,root)
-            root:CreateTitle("Choose a dungeon")
+            root:CreateTitle("Choose a map")
+            for _,city in ipairs(cities) do
+                local choice=city
+                root:CreateButton(choice[2].." — map",function()
+                    if not S.Blocked() and S.map:IsShown() and not S.InstanceFloorVisible() and S.map:GetMapID()==origin then S.map:SetMapID(choice[1]) end
+                end)
+            end
             for _,d in ipairs(list) do
                 local choice=d
                 root:CreateButton(d[2],function()
@@ -216,11 +234,91 @@ function S.OpenTravelGroup(group,owner)
             end
         end)
     else
-        S.Print("Several dungeons share this marker; zoom in to separate nearby entrances.")
+        S.Print("Several maps share this marker; zoom in to separate nearby entrances, or use the native city link.")
     end
+end
+local function collectFlights(id)
+    if not S.db.flightPins or not C_Map then return end
+    local ty=mapType(id)
+    if ty~=1 and ty~=2 and ty~=3 then return end
+    if invoke(C_Map.GetMapDisplayInfo,id)==true then return end
+    local nodes=C_TaxiMap and invoke(C_TaxiMap.GetTaxiNodesForMap,id)
+    if type(nodes)~="table" then nodes={} end
+    local faction=UnitFactionGroup and invoke(UnitFactionGroup,"player")
+    local existing={}
+    if S.map.EnumeratePinsByTemplate then
+        for pin in S.map:EnumeratePinsByTemplate("FlightPointPinTemplate") do
+            local poi=pin.poiInfo
+            if pin:IsShown() and safe(poi) and type(poi)=="table" and S.Number(poi.nodeID) then existing[poi.nodeID]=true end
+        end
+    end
+    local reported={}
+    for _,n in ipairs(nodes) do
+        if safe(n) and type(n)=="table" and S.Number(n.nodeID) then reported[n.nodeID]=true end
+        if safe(n) and type(n)=="table" and S.Number(n.nodeID) and not existing[n.nodeID] and S.Number(n.faction) and (n.faction==0 or n.faction==1 and faction=="Horde" or n.faction==2 and faction=="Alliance") then
+            local x,y=xy(n.position)
+            if x and safe(n.name) and type(n.name)=="string" then
+                local detail="Flight master"
+                if safe(n.isUndiscovered) and type(n.isUndiscovered)=="boolean" then detail=n.isUndiscovered and "Undiscovered flight point" or "Discovered flight point" end
+                existing[n.nodeID]=true
+                add("flight",x,y,n.name,detail)
+                if safe(n.atlasName) and type(n.atlasName)=="string" then records[#records].atlas=n.atlasName end
+            end
+        end
+    end
+    local _,class=invoke(UnitClass,"player")
+    for _,n in ipairs(S.FlightReferenceNodes or {}) do
+        local node,name,continent,x,y,side,onlyClass=n[1],n[2],n[3],n[4],n[5],n[6],n[7]
+        if not existing[node] and not reported[node] and (side==3 or side==1 and faction=="Alliance" or side==2 and faction=="Horde") and (not onlyClass or class==onlyClass) then
+            local u,v=S.TravelProject(id,continent,x,y)
+            if u then
+                add("flight",u,v,name,"Flight master · reference location; discovery unknown")
+                records[#records].atlas=side==1 and "TaxiNode_Alliance" or side==2 and "TaxiNode_Horde" or "TaxiNode_Neutral"
+            end
+        end
+    end
+end
+function S.TravelMapChoices(group,w,h,spacing,links,id)
+    local result,seen={},{}
+    if not S.Point(group.x,group.y) then return result end
+    local function near(x,y)
+        if ((x-group.x)*w)^2+((y-group.y)*h)^2<spacing^2 then return true end
+        for _,r in ipairs(group.items or {}) do
+            if r.dungeons and S.Point(r.x,r.y) and ((x-r.x)*w)^2+((y-r.y)*h)^2<spacing^2 then return true end
+        end
+    end
+    for _,link in ipairs(type(links)=="table" and links or {}) do
+        if safe(link) and type(link)=="table" and S.Number(link.linkedUiMapID) and safe(link.name) and type(link.name)=="string" then
+            local x,y=xy(link.position)
+            local ty=mapType(link.linkedUiMapID)
+            if x and (ty==2 or ty==3) and not seen[link.linkedUiMapID] and near(x,y) then
+                seen[link.linkedUiMapID]=true; result[#result+1]={link.linkedUiMapID,link.name}
+            end
+        end
+    end
+    -- Native child rectangles cover clickable city regions even without a map-link POI.
+    local children=id and C_Map and invoke(C_Map.GetMapChildrenInfo,id,3,false)
+    if type(children)=="table" then
+        for _,child in ipairs(children) do
+            if safe(child) and type(child)=="table" and S.Number(child.mapID) and child.mapID~=id and not seen[child.mapID] and safe(child.name) and type(child.name)=="string" then
+                local l,r,t,b=rect(child.mapID,id)
+                local inside=l and group.x>=l and group.x<=r and group.y>=t and group.y<=b
+                if l and not inside then
+                    for _,entry in ipairs(group.items or {}) do
+                        if entry.dungeons and S.Point(entry.x,entry.y) and entry.x>=l and entry.x<=r and entry.y>=t and entry.y<=b then inside=true; break end
+                    end
+                end
+                if inside then
+                    seen[child.mapID]=true; result[#result+1]={child.mapID,child.name}
+                end
+            end
+        end
+    end
+    return result
 end
 local function collect(id)
     records={}
+    collectFlights(id)
     if S.db.transportPins then
         for _,v in ipairs(S.TravelStops) do
             local x,y=S.TravelProject(id,v[5],v[6],v[7],v.map)
@@ -257,13 +355,13 @@ function S.GroupTravelRecords(items,w,h,spacing)
 end
 function S.TravelPinGeometry(w,h,z,x,y)
     if not S.Number(w) or not S.Number(h) or not S.Number(z) or w<=0 or h<=0 or z<=0 or not S.Point(x,y) then return end
-    return w*x,-h*y,32/z,26/z,1/z
+    return w*x,-h*y,42/z,28/z,1/z
 end
 local function acquire(index)
     if pins[index] then return pins[index] end
     local canvas=S.map:GetCanvas()
     local pin=CreateFrame("Button",nil,canvas)
-    pin:SetSize(32,32); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
+    pin:SetSize(42,42); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
     pin:EnableMouse(true)
     pin:RegisterForClicks("LeftButtonUp")
     pin:SetScript("OnClick",function(self,button)
@@ -273,8 +371,8 @@ local function acquire(index)
         end
     end)
     if pin.SetPropagateMouseMotion then pin:SetPropagateMouseMotion(true) end
-    local bg=pin:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(); bg:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder"); bg:SetAlpha(.9)
-    local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER"); tex:SetSize(26,26); pin.icon=tex
+    local bg=pin:CreateTexture(nil,"BACKGROUND"); bg:SetPoint("CENTER",pin,"CENTER"); bg:SetTexture("Interface\\AddOns\\SepulcherMaps\\TravelRing.tga"); bg:SetAlpha(1); pin.ring=bg
+    local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER",pin,"CENTER"); tex:SetSize(28,28); pin.icon=tex
     local letter=pin:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); letter:SetPoint("CENTER"); pin.letter=letter
     pin:SetScript("OnEnter",function(self)
         if S.Blocked() or not self.group then return end
@@ -297,7 +395,9 @@ local function paint()
     local canvas=m:GetCanvas(); local z=m:GetCanvasScale()
     local w,h=canvas:GetSize()
     if not S.Number(z) or z<=0 or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then S.HideTravelPins(); return end
-    local groups=S.GroupTravelRecords(records,w*z,h*z,36)
+    local groups=S.GroupTravelRecords(records,w*z,h*z,44)
+    local id=m:GetMapID()
+    local links=C_Map and invoke(C_Map.GetMapLinksForMap,id)
     for i,g in ipairs(groups) do
         local pin=acquire(i); pin.group=g
         if pin.SetPropagateMouseClicks then
@@ -307,15 +407,28 @@ local function paint()
         end
         local kind=#g.items>1 and "cluster" or g.items[1].kind
         pin.icon:SetTexture(nil); pin.icon:Hide(); pin.letter:Hide()
-        local atlas=atlases[kind]
-        if atlas and C_Texture and invoke(C_Texture.GetAtlasInfo,atlas) then
-            local ok=pcall(pin.icon.SetAtlas,pin.icon,atlas)
-            if ok then pin.icon:Show() else pin.letter:SetText(fallback[kind]); pin.letter:Show() end
-        else
-            pin.letter:SetText(kind=="cluster" and tostring(#g.items) or fallback[kind]); pin.letter:Show()
+        local atlas=kind=="flight" and g.items[1].atlas or atlases[kind]
+        local info=atlas and C_Texture and invoke(C_Texture.GetAtlasInfo,atlas)
+        local rendered=false
+        if type(info)=="table" then
+            local ok,result=pcall(pin.icon.SetAtlas,pin.icon,atlas,false)
+            if ok and result~=false and (not pin.icon.GetAtlas or invoke(pin.icon.GetAtlas,pin.icon)==atlas) then pin.icon:Show(); rendered=true end
         end
+        if not rendered then pin.letter:SetText(kind=="cluster" and tostring(#g.items) or fallback[kind]); pin.letter:Show() end
         local x,y,size,iconSize,fontScale=S.TravelPinGeometry(w,h,z,g.x,g.y)
-        pin:SetScale(1); pin:SetSize(size,size); pin.icon:SetSize(iconSize,iconSize)
+        pin:SetScale(1); pin:SetSize(size,size); pin.ring:SetSize(38/z,38/z)
+        if S.MapPinLevel then
+            local level=S.MapPinLevel(m,"PIN_FRAME_LEVEL_DUNGEON_ENTRANCE")
+            if #S.TravelDungeonChoices(g)>0 and MenuUtil and #S.TravelMapChoices(g,w*z,h*z,44,links,id)>0 then
+                level=math.max(level,S.MapPinLevel(m,"PIN_FRAME_LEVEL_MAP_LINK")+1)
+            end
+            pin:SetFrameLevel(level)
+        end
+        local iw,ih=iconSize,iconSize
+        if type(info)=="table" and S.Number(info.width) and S.Number(info.height) and info.width>0 and info.height>0 then
+            local scale=iconSize/math.max(info.width,info.height); iw,ih=info.width*scale,info.height*scale
+        end
+        pin.icon:SetSize(iw,ih)
         pin.letter:SetScale(fontScale)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER",canvas,"TOPLEFT",x,y)
@@ -324,10 +437,10 @@ local function paint()
     for i=#groups+1,#pins do hide(pins[i]) end
 end
 function S.RefreshTravelPins(force)
-    if not S.map or not S.db or not S.map:IsShown() or S.Blocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) or (not S.db.transportPins and not S.db.entrancePins) then S.HideTravelPins(); return end
+    if not S.map or not S.db or not S.map:IsShown() or S.Blocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) or (not S.db.transportPins and not S.db.entrancePins and not S.db.flightPins) then S.HideTravelPins(); return end
     local id=S.map:GetMapID()
     if not S.Number(id) then S.HideTravelPins(); return end
-    local settings=tostring(S.db.transportPins)..tostring(S.db.entrancePins)
+    local settings=tostring(S.db.transportPins)..tostring(S.db.entrancePins)..tostring(S.db.flightPins)
     if force or id~=cachedMap or settings~=cachedSettings then
         collect(id); cachedMap,cachedSettings=id,settings
     end
@@ -336,6 +449,11 @@ end
 function S.InitTravelPins()
     local m=S.map
     m:HookScript("OnHide",S.HideTravelPins)
+    local event=CreateFrame("Frame")
+    event:RegisterEvent("TAXI_NODE_STATUS_CHANGED")
+    event:SetScript("OnEvent",function()
+        if m:IsShown() and C_Timer and C_Timer.After then C_Timer.After(0,function() if m:IsShown() then S.RefreshTravelPins(true) end end) end
+    end)
     if m.OnMapChanged then hooksecurefunc(m,"OnMapChanged",function() S.RefreshTravelPins(true) end) end
     if m.OnCanvasScaleChanged then hooksecurefunc(m,"OnCanvasScaleChanged",function() S.RefreshTravelPins() end) end
     if m.OnCanvasSizeChanged then hooksecurefunc(m,"OnCanvasSizeChanged",function() S.RefreshTravelPins() end) end
