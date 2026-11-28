@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "addons": [
+    {"folder": "SepulcherMaps", "repository": "Sepulchers-Circle/Sepulcher-Maps"}
+  ]
+}
