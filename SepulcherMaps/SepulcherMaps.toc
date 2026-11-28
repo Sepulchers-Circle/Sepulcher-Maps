@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Sepulcher Maps
 ## Notes: Lightweight, Warcraft-native world map enhancements.
-## Version: 0.1.3-alpha.3
+## Version: 0.1.3-alpha.4
 ## SavedVariables: SepulcherMapsDB, SepulcherMapsUpdateRequest
 ## OptionalDeps: Blizzard_WorldMap
 UpdateStatus.lua
@@ -11,6 +11,7 @@ Zoom.lua
 Navigation.lua
 ZoneLevels.lua
 InstanceFloorData.lua
+InstanceMinimapData.lua
 InstanceFloors.lua
 TravelData.lua
 TravelPins.lua

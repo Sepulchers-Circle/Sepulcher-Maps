@@ -14,6 +14,7 @@ IsInInstance=function()return true,kind end
 GetInstanceInfo=function()return "The Deadmines",kind,nil,nil,nil,nil,nil,gameID end
 assert(loadfile("SepulcherMaps/Navigation.lua"))("SepulcherMaps",S)
 assert(loadfile("SepulcherMaps/InstanceFloorData.lua"))("SepulcherMaps",S)
+assert(loadfile("SepulcherMaps/InstanceMinimapData.lua"))("SepulcherMaps",S)
 assert(loadfile("SepulcherMaps/InstanceFloors.lua"))("SepulcherMaps",S)
 local id=10
 local map={GetMapID=function()return id end,SetMapID=function(_,v)id=v end}
@@ -39,7 +40,7 @@ print("Dungeon selection, public native asset validation, and missing/mismatched
 -- Lifecycle and user input test with a small mock of ordinary frame methods.
 local function widget()
     local w={shown=true,width=600,height=400,h=0,v=0,scripts={},hooks={}}
-    local methods={"SetPoint","ClearAllPoints","SetFrameLevel","SetBackdrop","SetBackdropColor","SetBackdropBorderColor","EnableMouse","EnableMouseWheel","SetJustifyH","SetWordWrap","SetTexCoord","SetScrollChild"}
+    local methods={"SetPoint","ClearAllPoints","SetFrameLevel","SetBackdrop","SetBackdropColor","SetBackdropBorderColor","EnableMouse","EnableMouseWheel","SetJustifyH","SetWordWrap","SetTexCoord","SetDrawLayer","SetScrollChild"}
     for _,m in ipairs(methods) do w[m]=function()end end
     function w:SetText(t)self.text=t end
     function w:SetTexture(t)self.texture=t; return true end
@@ -119,3 +120,36 @@ S.map:Show()
 assert(S.OpenDungeonFromEntrance(36,false,"Deadmines") and opened==36)
 assert(not S.OpenDungeonFromEntrance(2959,false,"City of Dalaran"))
 print("Journal map identity and click-to-reference fallback passed")
+
+-- Restore the actual renderer after the journal fallback test's stub.
+assert(loadfile("SepulcherMaps/InstanceFloors.lua"))("SepulcherMaps",S)
+S.InitInstanceFloors()
+local count=0
+for _,id in ipairs({2959,2970,2974,2994,2998,2999,3001,3039,3065}) do
+    local floors=S.SelectInstanceFloor(id,"party")
+    assert(floors and #floors>0, "Missing map "..id)
+    for i,floor in ipairs(floors) do assert(S.NativeFloorAvailable(floor),"Invalid tile data "..id..":"..i);count=count+1 end
+end
+assert(count==16)
+assert(#S.InstanceMinimapData[3039][1].tiles==12)
+assert(#S.InstanceMinimapData[2959]==1)
+local before=#textures
+assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
+assert(S.InstanceFloorVisible() and #textures==before+12)
+assert(textures[before+1].texture==7540085)
+S.HideInstanceFloor(true)
+assert(not S.InstanceFloorVisible() and not textures[before+1].texture)
+assert(S.ShowInstanceFloor(3065,"party","The Hall of Thanes"))
+assert(#textures==before+34 and textures[before+34].texture)
+S.HideInstanceFloor(true)
+assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
+assert(#textures==before+34 and not textures[before+34].texture and not textures[before+34].shown)
+S.HideInstanceFloor(true)
+C_UIFileAsset.IsKnownFile=function(id)return id~=7540085 end
+assert(not S.SelectInstanceFloor(3039,"party"))
+assert(not S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
+assert(not S.InstanceFloorVisible())
+C_UIFileAsset.IsKnownFile=function()return true end
+C_UIFileAsset.IsLooseFile=function()return true end
+assert(not S.SelectInstanceFloor(3039,"party"))
+print("Nine Forever minimap references, lazy pool and missing asset fail-closed tests passed")

@@ -9,8 +9,19 @@ local W,H,TILE=1002,668,256
 -- fall back to unverified files when the running client refuses a lookup.
 function S.NativeFloorAvailable(floor)
     local api=C_UIFileAsset
-    if type(floor)~="table" or #floor~=12 or not api or not api.IsKnownFile or not api.IsLooseFile then return false end
-    for _,id in ipairs(floor) do
+    if type(floor)~="table" or not api or not api.IsKnownFile or not api.IsLooseFile then return false end
+    local list=floor.tiles or floor
+    if type(list)~="table" or (floor.tiles and (#list<1 or #list>128)) or (not floor.tiles and #list~=12) then return false end
+    for _,entry in ipairs(list) do
+        local id=entry
+        if floor.tiles then
+            if type(entry)~="table" or #entry~=14 then return false end
+            for i=1,14 do if not S.Number(entry[i]) then return false end end
+            if entry[4]<=0 or entry[5]<=0 or entry[2]<0 or entry[3]<0 or entry[2]+entry[4]>W+1 or entry[3]+entry[5]>H+1 or entry[14]<0 or entry[14]>7 or entry[14]%1~=0 then return false end
+            -- Rotated native tiles may have corner UVs outside 0..1.
+            for i=6,13 do if math.abs(entry[i])>3 then return false end end
+            id=entry[1]
+        end
         if not S.Number(id) or id<=0 then return false end
         local ok,known=pcall(api.IsKnownFile,id)
         if not ok or not safe(known) or known~=true then return false end
@@ -22,10 +33,10 @@ end
 function S.SelectInstanceFloor(gameID,kind)
     if not safe(kind) or kind~="party" or not S.Number(gameID) then return end
     local floors=S.InstanceFloorData[gameID]
-    if not floors then return end
-    -- Only probe the entrance/reference floor automatically. No scanning
-    -- the client or guessing the player's actual floor.
-    if S.NativeFloorAvailable(floors[1]) then return floors end
+    -- Only probe the first reference floor, without guessing player floor.
+    if floors and S.NativeFloorAvailable(floors[1]) then return floors end
+    floors=S.InstanceMinimapData and S.InstanceMinimapData[gameID]
+    if floors and S.NativeFloorAvailable(floors[1]) then return floors end
 end
 function S.InstanceFloorVisible()
     return panel and panel:IsShown()
@@ -39,7 +50,7 @@ function S.HideInstanceFloor(silent)
     local was=panel:IsShown()
     stopDrag()
     panel:Hide()
-    for _,t in ipairs(tiles) do t:SetTexture(nil) end
+    for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
     floorList,floorIndex,mapName=nil,nil,nil
     if was and not silent and S.map:IsShown() and not S.Blocked() then S.Apply() end
 end
@@ -55,13 +66,22 @@ local function layout(reset)
     if reset then zoom=1 end
     local s=fitScale*(zoom or 1)
     paper:SetSize(W*s,H*s)
-    for i,t in ipairs(tiles) do
-        local col,row=(i-1)%4,math.floor((i-1)/4)
-        local tw,th=math.min(TILE,W-col*TILE),math.min(TILE,H-row*TILE)
+    local floor=floorList and floorList[floorIndex]
+    if not floor then return end
+    local list=floor.tiles or floor
+    for i=1,#list do
+        local t=tiles[i]
         t:ClearAllPoints()
-        t:SetPoint("TOPLEFT",paper,"TOPLEFT",col*TILE*s,-row*TILE*s)
-        t:SetSize(tw*s,th*s)
-        t:SetTexCoord(0,tw/TILE,0,th/TILE)
+        if floor.tiles then
+            local r=list[i]
+            t:SetPoint("TOPLEFT",paper,"TOPLEFT",r[2]*s,-r[3]*s)
+            t:SetSize(r[4]*s,r[5]*s)
+        else
+            local col,row=(i-1)%4,math.floor((i-1)/4)
+            local tw,th=math.min(TILE,W-col*TILE),math.min(TILE,H-row*TILE)
+            t:SetPoint("TOPLEFT",paper,"TOPLEFT",col*TILE*s,-row*TILE*s)
+            t:SetSize(tw*s,th*s)
+        end
     end
     if reset then scrollTo(0,0) else scrollTo(viewport:GetHorizontalScroll(),viewport:GetVerticalScroll()) end
 end
@@ -72,15 +92,30 @@ local function showFloor(index)
         return false
     end
     stopDrag()
+    local floor=floorList[index]
+    local list=floor.tiles or floor
+    for i=#tiles+1,#list do tiles[i]=paper:CreateTexture(nil,"ARTWORK") end
     for i,t in ipairs(tiles) do
-        local ok,result=pcall(t.SetTexture,t,floorList[index][i])
-        if not ok or not safe(result) or result==false then
-            S.HideInstanceFloor(); return false
+        if i>#list then t:Hide(); t:SetTexture(nil)
+        else
+            local r=list[i]
+            local ok,result=pcall(t.SetTexture,t,floor.tiles and r[1] or r)
+            if not ok or not safe(result) or result==false then S.HideInstanceFloor(); return false end
+            if floor.tiles then
+                ok=pcall(t.SetTexCoord,t,unpack(r,6,13))
+                if ok then ok=pcall(t.SetDrawLayer,t,"ARTWORK",r[14]) end
+            else
+                local col,row=(i-1)%4,math.floor((i-1)/4)
+                ok=pcall(t.SetTexCoord,t,0,math.min(TILE,W-col*TILE)/TILE,0,math.min(TILE,H-row*TILE)/TILE)
+                if ok then ok=pcall(t.SetDrawLayer,t,"ARTWORK",0) end
+            end
+            if not ok then S.HideInstanceFloor(); return false end
+            t:Show()
         end
     end
     floorIndex=index
     title:SetText(mapName)
-    status:SetText(("Reference map %d/%d · no live location · legacy layout may differ"):format(index,#floorList))
+    status:SetText((floor.tiles and "Minimap reference %d/%d · no live location" or "Reference map %d/%d · no live location · legacy layout may differ"):format(index,#floorList))
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     panel:Show(); layout(true)
     return true
@@ -115,7 +150,7 @@ function S.InitInstanceFloors()
     viewport:EnableMouse(true); viewport:EnableMouseWheel(true)
     paper=CreateFrame("Frame",nil,viewport); paper:SetSize(1,1); viewport:SetScrollChild(paper)
     tiles={}
-    for i=1,12 do tiles[i]=paper:CreateTexture(nil,"ARTWORK") end
+    -- Allocate textures only when a floor is requested.
     prev=S.Button(panel,"<",24); prev:SetPoint("BOTTOMLEFT",6,4)
     nextFloor=S.Button(panel,">",24); nextFloor:SetPoint("LEFT",prev,"RIGHT",2,0)
     prev:SetScript("OnClick",function() if floorIndex then showFloor(floorIndex-1) end end)

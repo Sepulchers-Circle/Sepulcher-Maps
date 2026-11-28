@@ -32,7 +32,7 @@ function S.InitSettings()
         if S.Blocked() then return end
         S.db.size,S.db.position=nil,nil; S.ResetLayout()
     end)
-    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.3-alpha.3  |  Forever")
+    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.3-alpha.4  |  Forever")
     local updateTitle=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); updateTitle:SetPoint("TOPLEFT",12,-318); updateTitle:SetText("Update Companion")
     local updateText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); updateText:SetPoint("TOPLEFT",12,-336); updateText:SetWidth(218); updateText:SetJustifyH("LEFT"); updateText:SetWordWrap(true)
     local checked=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); checked:SetPoint("TOPLEFT",12,-384); checked:SetWidth(218); checked:SetJustifyH("LEFT")
