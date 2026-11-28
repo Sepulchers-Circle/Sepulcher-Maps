@@ -41,7 +41,7 @@ var client = &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(req *ht
 		return errors.New("unsafe or excessive redirect")
 	}
 	switch req.URL.Hostname() {
-	case "github.com", "api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com":
+	case "github.com", "api.github.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com":
 		return nil
 	}
 	return errors.New("redirect outside GitHub")
@@ -182,7 +182,7 @@ func get(url string, limit int64) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	req.Header.Set("User-Agent", "Sepulchers-Circle-Update-Companion/0.4.0")
+	req.Header.Set("User-Agent", "Sepulchers-Circle-Update-Companion/"+companionVersion)
 	if strings.HasPrefix(url, "https://api.github.com/") {
 		req.Header.Set("Accept", "application/vnd.github+json")
 	}
@@ -192,7 +192,7 @@ func get(url string, limit int64) ([]byte, error) {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return nil, fmt.Errorf("HTTP %d", res.StatusCode)
+		return nil, &httpStatusError{code: res.StatusCode, host: req.URL.Hostname(), remaining: res.Header.Get("X-RateLimit-Remaining"), reset: res.Header.Get("X-RateLimit-Reset"), retry: res.Header.Get("Retry-After")}
 	}
 	if res.Request.URL.Scheme != "https" {
 		return nil, errors.New("non-HTTPS response")
@@ -457,11 +457,7 @@ func checkOne(c config, apply bool, reader *bufio.Reader, addon addonSpec) error
 	if req != "" {
 		fmt.Println("In-game request:", strings.Split(req, ":")[1], "(saved at logout/reload)")
 	}
-	b, networkErr := get("https://api.github.com/repos/"+addon.Repository+"/releases?per_page=100", 4<<20)
-	var rs []release
-	if networkErr == nil {
-		networkErr = json.Unmarshal(b, &rs)
-	}
+	rs, networkErr := fetchReleases(addon.Repository, get)
 	v, a, ok := selectAddonRelease(rs, c.Channel, addon)
 	local := false
 	bv, _ := parseVersion(bootstrapVersion)

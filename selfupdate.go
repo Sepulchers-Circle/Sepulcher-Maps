@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"debug/elf"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,7 +12,7 @@ import (
 	"strings"
 )
 
-const companionVersion = "0.4.0"
+const companionVersion = "0.4.1"
 const companionPrefix = "companion-v"
 
 var digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -102,12 +101,8 @@ func companionUpdate(apply bool) error {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return errors.New("self-update currently supports Linux x64 only")
 	}
-	raw, e := get(api, 8<<20)
+	rs, e := fetchReleases(repo, get)
 	if e != nil {
-		return e
-	}
-	var rs []release
-	if e = json.Unmarshal(raw, &rs); e != nil {
 		return e
 	}
 	v, a, ok := selectCompanion(rs)

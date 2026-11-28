@@ -12,7 +12,7 @@ import threading
 import time
 
 TITLE = 'Sepulchers Circle - Update Companion'
-VERSION = '0.4.0'
+VERSION = '0.4.1'
 APP_ID = 'sepulchers-circle-update-companion'
 ICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#364044"/><stop offset="1" stop-color="#151b1e"/></linearGradient></defs><rect x="5" y="5" width="118" height="118" rx="27" fill="url(#bg)" stroke="#c7a66b" stroke-width="5"/><circle cx="64" cy="64" r="39" fill="#20272a" stroke="#b6955d" stroke-width="4"/><path d="M64 17v12m0 70v12M17 64h12m70 0h12" stroke="#e0c38d" stroke-width="4" stroke-linecap="round"/><path d="M40 88L55 55 88 40 73 73Z" fill="#c9a96f" stroke="#ead2a3" stroke-width="2"/><path d="M55 55L88 40 73 73 64 64Z" fill="#92cb79"/><circle cx="64" cy="64" r="5" fill="#242a2c"/></svg>"""
 
@@ -247,7 +247,7 @@ def desktop():
     buf = g('text_view_get_buffer',P,P)(view); textset = g('text_buffer_set_text',None,P,S,I)
     textset(buf,s('Activity log. No files are replaced until you confirm an installation.'),-1)
     foot = boxnew(0,8); pack(root,foot,0,0,0)
-    pack(foot,label('v0.4.0  ·  No background service','muted'),1,1,0)
+    pack(foot,label('v0.4.1  ·  No background service','muted'),1,1,0)
     shortcut = btn('Add app-menu shortcut',foot)
     # GTK theme stylesheet; preserves native controls and keyboard navigation.
     css = g('css_provider_new',P)()

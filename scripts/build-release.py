@@ -65,7 +65,7 @@ run("lua5.1", "tests/instance-floors.lua")
 run("lua5.1", "tests/floor-markers.lua")
 run("lua5.1", "tests/travel-pins.lua")
 run("lua5.1", "tests/window-resize.lua")
-run("python3", "-m", "py_compile", "gui.py")
+run("python3", "-m", "py_compile", "gui.py", "scripts/publish-release.py")
 run("go", "test", "./...")
 run("go", "vet", "./...")
 binary = out / f"Sepulchers-Circle-Update-Companion-v{companion}-Linux-x64"
