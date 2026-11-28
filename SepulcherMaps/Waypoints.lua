@@ -11,7 +11,7 @@ function S.RefreshWaypoint()
     tint(S.arrow,S.db.waypoints)
     local m,p=S.map,S.db.waypoint
     local id=m:GetMapID()
-    if not S.db.waypoints or not m:IsShown() or S.Blocked() or type(p)~="table" or not S.Number(p.mapID) or not S.Number(id) or p.mapID~=id or not S.Point(p.x,p.y) then S.pin:Hide(); return end
+    if (S.InstanceFloorVisible and S.InstanceFloorVisible()) or not S.db.waypoints or not m:IsShown() or S.Blocked() or type(p)~="table" or not S.Number(p.mapID) or not S.Number(id) or p.mapID~=id or not S.Point(p.x,p.y) then S.pin:Hide(); return end
     local canvas=m:GetCanvas()
     local z=m:GetCanvasScale()
     if not S.Number(z) or z<=0 then S.pin:Hide(); return end
