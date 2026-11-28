@@ -1,6 +1,6 @@
 local NAME, S = ...
 local defaults = { coordinates = true, smoothZoom = true,
-    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true, transportPins = true, entrancePins = true, floorMarkers = true }
+    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true, transportPins = true, entrancePins = true, floorMarkers = true, floorPartyMarkers = false }
 function S.Number(n)
     return (not issecretvalue or not issecretvalue(n)) and type(n) == "number" and n == n and n > -math.huge and n < math.huge
 end
@@ -69,6 +69,10 @@ SLASH_SEPULCHERMAPS1 = "/sm"
 SLASH_SEPULCHERMAPS2 = "/sepulchermaps"
 SlashCmdList.SEPULCHERMAPS = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "player" then
+        S.Print(S.PlayerMarkerDiagnostic())
+        return
+    end
     if msg == "dungeon" then
         local id,kind,name=S.CurrentInstance()
         if not id then S.Print("No readable instance identity (or combat/Edit Mode)."); return end

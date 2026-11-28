@@ -12,7 +12,8 @@ local function call(fn,...)
 end
 local function point(p)
     if not safe(p) or not p then return end
-    local x,y=call(p.GetXY,p)
+    local ok,x,y=pcall(function() return p:GetXY() end)
+    if not ok then return end
     if S.Point(x,y) then return x,y end
 end
 function S.ReadFloorUnit(mapID,unit)
@@ -75,16 +76,14 @@ local function acquire(c,unit)
     local pin=pool[unit]
     if pin then return pin end
     pin=CreateFrame("Frame",nil,c.paper)
-    pin:SetSize(unit=="player" and 20 or 14,unit=="player" and 20 or 14)
+    pin:SetSize(unit=="player" and 27 or 14,unit=="player" and 27 or 14)
     pin:SetFrameLevel(c.paper:GetFrameLevel()+5)
     pin:EnableMouse(true)
     if pin.SetPropagateMouseClicks then pin:SetPropagateMouseClicks(true) end
     if pin.SetPropagateMouseMotion then pin:SetPropagateMouseMotion(true) end
     local tex=pin:CreateTexture(nil,"OVERLAY")
     tex:SetAllPoints()
-    tex:SetTexture("Interface\\Minimap\\POIIcons")
-    -- Use the same native group dot texture for both types if facing is
-    -- not exposed. Distinguish the player by size and a gold tint.
+    -- Actual native map arrow and party dot atlas; never assume facing.
     tex:SetTexture("Interface\\Minimap\\UI-Minimap-Party")
     pin.icon=tex
     pin:SetScript("OnEnter",function(self)
@@ -107,9 +106,16 @@ local function place(c,unit,x,y)
     pin:ClearAllPoints(); pin:SetPoint("CENTER",c.paper,"TOPLEFT",u*w,-v*h)
     if unit=="player" then
         local facing=call(GetPlayerFacing)
-        if S.Number(facing) and pin.icon.SetRotation then
-            pin.icon:SetTexture("Interface\\Minimap\\MinimapArrow"); pin.icon:SetRotation(facing)
-            pin.icon:SetVertexColor(1,.9,.45)
+        local arrow=false
+        if S.Number(facing) and pin.icon.SetRotation and pin.icon.SetAtlas then
+            local ok,info=pcall(function() return C_Texture and C_Texture.GetAtlasInfo("UI-WorldMapArrow") end)
+            if ok and safe(info) and info then
+                arrow=pcall(pin.icon.SetAtlas,pin.icon,"UI-WorldMapArrow")
+            end
+        end
+        if arrow then
+            pin.icon:SetRotation(facing)
+            pin.icon:SetVertexColor(1,1,1)
         else
             pin.icon:SetTexture("Interface\\Minimap\\UI-Minimap-Party")
             if pin.icon.SetRotation then pin.icon:SetRotation(0) end
@@ -132,7 +138,7 @@ function S.RefreshFloorMarkers()
         return
     end
     local x,y=S.ReadFloorUnit(c.floor.positionMap,"player")
-    if not x then hideAll(); label(c,"positions unavailable"); return end
+    if not x then hideAll(); label(c,"player position unavailable"); return end
     if not c.calibration then c.calibration=S.CalibrateFloor(c.floor) end
     if not c.calibration then hideAll(); label(c,"map calibration unavailable"); return end
     if not place(c,"player",x,y) then hideAll(); label(c,"position outside reference"); return end
@@ -141,13 +147,13 @@ function S.RefreshFloorMarkers()
         local unit="party"..i
         -- Only visible, connected group members; never query proxies for
         -- absent/restricted players or infer a position from their actions.
-        if call(UnitIsVisible,unit)==true and call(UnitIsConnected,unit)==true then
+        if S.db.floorPartyMarkers==true and call(UnitIsVisible,unit)==true and call(UnitIsConnected,unit)==true then
             local a,b=S.ReadFloorUnit(c.floor.positionMap,unit)
             if a and place(c,unit,a,b) then count=count+1
             elseif pool[unit] then hide(pool[unit]) end
         elseif pool[unit] then hide(pool[unit]) end
     end
-    label(c,("you + %d party"):format(count))
+    if S.db.floorPartyMarkers then label(c,("you + %d party"):format(count)) else label(c,"player position") end
 end
 function S.StartFloorMarkers(paper,status,gameID,floor,base)
     S.StopFloorMarkers()
@@ -163,8 +169,37 @@ function S.SyncFloorMarkers()
     if not eligible(c) then
         hideAll(); if timer then timer:Cancel(); timer=nil end
         label(c,"positions unavailable")
-    elseif not timer then
+    else
         S.RefreshFloorMarkers()
-        if C_Timer and C_Timer.NewTicker then timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers) end
+        if not timer and eligible(c) and C_Timer and C_Timer.NewTicker then timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers) end
     end
+end
+
+-- Explicit one-shot diagnostic, no location logging, no proxy coordinates.
+-- Report readable position availability separately from map calibration.
+function S.PlayerMarkerDiagnostic()
+    if S.Blocked() then return "Unavailable during combat or Edit Mode." end
+    local id,kind=S.CurrentInstance()
+    local mini=C_Minimap and call(C_Minimap.GetUiMapID)
+    local best=C_Map and call(C_Map.GetBestMapForUnit,"player")
+    local function mapLabel(n) return S.Number(n) and tostring(n) or "unavailable" end
+    local function readable(mapID)
+        if not S.Number(mapID) then return "unavailable" end
+        local x=S.ReadFloorUnit(mapID,"player")
+        return x and "readable" or "unavailable"
+    end
+    local lines={
+        "Instance "..mapLabel(id).."; minimap ID "..mapLabel(mini).."; player map ID "..mapLabel(best)..".",
+        "Public player position on minimap ID: "..readable(mini).."; on player map ID: "..readable(best)..".",
+        "Facing: "..(S.Number(call(GetPlayerFacing)) and "readable" or "unavailable").."."
+    }
+    if id==3039 and kind=="party" then
+        local floor=S.InstanceMinimapData and S.InstanceMinimapData[3039] and S.InstanceMinimapData[3039][1]
+        local cal=floor and S.CalibrateFloor(floor)
+        local x,y=S.ReadFloorUnit(2548,"player")
+        local inside=cal and x and S.ProjectFloorMarker(cal,x,y)
+        lines[#lines+1]="Riverglades player position: "..(x and "readable" or "unavailable").."; native reference calibration: "..(cal and "valid" or "unavailable").."; within reference: "..(inside and "yes" or "not confirmed").."."
+        lines[#lines+1]="Illustration has no verified positional alignment."
+    end
+    return table.concat(lines,"\n")
 end

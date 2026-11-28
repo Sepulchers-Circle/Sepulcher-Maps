@@ -20,3 +20,6 @@ Krol'dok opens its approved illustration automatically (including from entrance 
 
 ## Alpha 9 — full native canvas
 The dungeon panel now anchors directly to all four native canvas edges; no dark inset border or 60-pixel reserved control area. Navigation controls overlay the map; single-floor arrows are hidden, and the ordinary toolbar is raised only while the overlay is shown. Native parchment fills aspect-ratio margins, with a warm opaque fallback if unavailable. Existing image remains uncropped at 100% fit, and resizing still recalculates fit. No new asset upload required. Live comparison remains necessary.
+
+## Alpha 10 — player arrow priority
+Custom reference player markers use Blizzard's UI-WorldMapArrow atlas when heading is readable, a position dot otherwise. The party option is separate, default off. `/sm player` reports public minimap/player map IDs, direct position availability and Krol'dok reference calibration/bounds status; it does not log coordinates or infer restricted data. Illustrated Krol'dok still lacks verified coordinate alignment, so its reference mode is the only custom view with experimental live positioning. Tests mock availability, not actual in-game position access.

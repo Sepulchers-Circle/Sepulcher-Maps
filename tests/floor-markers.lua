@@ -41,7 +41,7 @@ end
 CreateFrame=function()local w=widget();frames[#frames+1]=w;return w end
 local blocked,visible,inside=false,true,3039
 S.Blocked=function()return blocked end
-S.db={floorMarkers=true}
+S.db={floorMarkers=true,floorPartyMarkers=true}
 S.map={IsShown=function()return visible end}
 S.InstanceFloorVisible=function()return visible end
 S.CurrentInstance=function()return inside,"party" end
@@ -55,7 +55,10 @@ local paper,status=widget(),widget()
 S.StartFloorMarkers(paper,status,3039,floor,"Reference")
 assert(#frames==2 and frames[1].shown and frames[2].shown and status.text=="Reference · you + 1 party")
 party=nil;tick.fn();assert(frames[1].shown and not frames[2].shown)
-player=nil;tick.fn();assert(not frames[1].shown and status.text=="Reference · positions unavailable")
+party=CreateVector2D(.45,.45)
+S.db.floorPartyMarkers=false;local onlyReads=reads;S.SyncFloorMarkers();assert(reads==onlyReads+1 and frames[1].shown and not frames[2].shown and status.text=="Reference · player position")
+S.db.floorPartyMarkers=true;S.SyncFloorMarkers();assert(frames[2].shown)
+player=nil;tick.fn();assert(not frames[1].shown and status.text=="Reference · player position unavailable")
 player=p;tick.fn();assert(frames[1].shown)
 blocked=true;tick.fn();assert(tick.cancelled and not frames[1].shown)
 blocked=false;S.SyncFloorMarkers();assert(not tick.cancelled and frames[1].shown)
@@ -63,3 +66,15 @@ S.db.floorMarkers=false;S.SyncFloorMarkers();assert(tick.cancelled and not frame
 S.db.floorMarkers=true;inside=36;local oldReads=reads;S.StartFloorMarkers(paper,status,3039,floor,"Reference");assert(reads==oldReads)
 inside=3039;S.StartFloorMarkers(paper,status,3039,floor,"Reference");S.StopFloorMarkers();assert(tick.cancelled and not frames[1].shown)
 print("Public position, crop calibration, nil/secret rejection, party cleanup and timer guards passed")
+
+C_Minimap={GetUiMapID=function()return 2548 end}
+C_Map.GetBestMapForUnit=function()return 2548 end
+GetPlayerFacing=function()return 1 end
+local report=S.PlayerMarkerDiagnostic()
+assert(report:find("minimap ID 2548",1,true) and report:find("within reference: yes",1,true))
+player=nil
+report=S.PlayerMarkerDiagnostic()
+assert(report:find("Riverglades player position: unavailable",1,true))
+blocked=true
+assert(S.PlayerMarkerDiagnostic()=="Unavailable during combat or Edit Mode.")
+print("Independent party toggle, player-only query count and public API diagnostics passed")
