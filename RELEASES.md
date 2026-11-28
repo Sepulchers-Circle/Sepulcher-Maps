@@ -32,3 +32,6 @@ When only Maps changes, retain the current companion's pinned `bootstrapVersion`
 
 ## Release index (companion v0.4.1)
 After publishing both requested products, CI regenerates `release-index.json` from actual published release asset metadata (including digests and sizes), then updates only that file on main. The raw GitHub URL is the companion's primary discovery source, independent of anonymous REST quotas. Index-only commits do not trigger a build loop. Older registered repositories without an index use normal REST discovery on HTTP 404 only. Missing/corrupt index metadata is not treated as a successful update check. If v0.4.0 cannot self-update because REST is blocked, download the raw v0.4.1 Linux x64 binary once and replace the existing executable, preserving its original location/name and executable permission. No changes to installed addon or companion configuration.
+
+## Companion v0.4.2 monitoring
+Optional monitoring now checks every 30 minutes, or 60 minutes after failure, only while the GUI is open. The former SavedVariables modification-time trigger is removed; queued requests are read during the next check. CLI watch uses the same periodic cadence. Manual checks and startup checks remain available. Indexed repositories use the raw verified release index rather than the anonymous REST feed.

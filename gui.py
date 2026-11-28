@@ -12,8 +12,15 @@ import threading
 import time
 
 TITLE = 'Sepulchers Circle - Update Companion'
-VERSION = '0.4.1'
+VERSION = '0.4.2'
 APP_ID = 'sepulchers-circle-update-companion'
+MONITOR_INTERVAL = 30 * 60
+MONITOR_FAILURE_INTERVAL = 60 * 60
+
+def monitor_due(enabled, busy, now, last_check, failed):
+    interval = MONITOR_FAILURE_INTERVAL if failed else MONITOR_INTERVAL
+    return enabled and not busy and now - last_check >= interval
+
 ICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#364044"/><stop offset="1" stop-color="#151b1e"/></linearGradient></defs><rect x="5" y="5" width="118" height="118" rx="27" fill="url(#bg)" stroke="#c7a66b" stroke-width="5"/><circle cx="64" cy="64" r="39" fill="#20272a" stroke="#b6955d" stroke-width="4"/><path d="M64 17v12m0 70v12M17 64h12m70 0h12" stroke="#e0c38d" stroke-width="4" stroke-linecap="round"/><path d="M40 88L55 55 88 40 73 73Z" fill="#c9a96f" stroke="#ead2a3" stroke-width="2"/><path d="M55 55L88 40 73 73 64 64Z" fill="#92cb79"/><circle cx="64" cy="64" r="5" fill="#242a2c"/></svg>"""
 
 def icon_path():
@@ -232,7 +239,7 @@ def desktop():
     install = btn('Update all',controls,'primary')
     spin = g('spinner_new',P)(); pack(controls,spin,0,0,0)
     state = label('Choose your game folder to get started.','muted'); pack(root,state,0,0,0)
-    watch = g('check_button_new_with_label',P,S)(s('Monitor for updates while this window is open')); pack(root,watch,0,0,0)
+    watch = g('check_button_new_with_label',P,S)(s('Monitor for updates every 30 minutes while open')); pack(root,watch,0,0,0)
     pack(root,g('separator_new',P,I)(0),0,0,4)
     pack(root,label('Update Companion','section'),0,0,0)
     companion_state=label('Installed: v'+VERSION+'  •  Available: not checked','muted'); pack(root,companion_state,0,0,0)
@@ -247,14 +254,14 @@ def desktop():
     buf = g('text_view_get_buffer',P,P)(view); textset = g('text_buffer_set_text',None,P,S,I)
     textset(buf,s('Activity log. No files are replaced until you confirm an installation.'),-1)
     foot = boxnew(0,8); pack(root,foot,0,0,0)
-    pack(foot,label('v0.4.1  ·  No background service','muted'),1,1,0)
+    pack(foot,label('v0.4.2  ·  No background service','muted'),1,1,0)
     shortcut = btn('Add app-menu shortcut',foot)
     # GTK theme stylesheet; preserves native controls and keyboard navigation.
     css = g('css_provider_new',P)()
     style = b'''window, dialog, messagedialog {background:#202326;color:#e9e6df;} label {color:#e9e6df;} #headline {font-size:27px;font-weight:700;} #eyebrow {font-size:11px;font-weight:700;letter-spacing:1px;color:#d8b576;} #muted {color:#b9bdc1;} #section {font-weight:700;} #version_card {background:#2c3034;border:1px solid #41464a;border-radius:7px;padding:12px;} #version {font-size:18px;font-weight:700;} button {background-image:none;background-color:#34393e;color:#e9e6df;border:1px solid #525960;box-shadow:none;text-shadow:none;} button:hover {background-color:#42494f;} button:disabled {opacity:.5;} entry {background:#171a1d;color:#e9e6df;border-color:#525960;box-shadow:none;} #primary {background-image:none;background-color:#a67c36;color:#fff;border-color:#c8a35e;font-weight:700;} #primary:hover {background-color:#bb9047;} #primary:disabled {opacity:.5;} #activity text {background:#171a1d;color:#c3c8cd;} #activity {font-family:monospace;font-size:11px;padding:8px;}'''
     g('css_provider_load_from_data',B,P,S,C.c_ssize_t,P)(css,style,-1,None)
     screen = g('widget_get_screen',P,P)(window); g('style_context_add_provider_for_screen',None,P,P,U)(screen,css,600)
-    busy = False; last_check = 0; last_req = None; companion_available=False; startup_companion_pending=False
+    busy = False; last_check = time.monotonic(); last_failed = False; companion_available=False; startup_companion_pending=False
     def message(text, confirm=False):
         # Fixed format string prevents interpreting any user path as printf format.
         f = gtk.gtk_message_dialog_new; f.restype=P; f.argtypes=[P,I,I,I,S]
@@ -265,8 +272,8 @@ def desktop():
         try: labelset(values[0],s(installed(valid_path(getpath()))))
         except ValueError: labelset(values[0],s('Not configured'))
     def finish(code,out,path):
-        nonlocal busy,last_check,startup_companion_pending
-        busy=False; last_check=time.monotonic(); spinner_stop(spin)
+        nonlocal busy,last_check,last_failed,startup_companion_pending
+        busy=False; last_check=time.monotonic(); last_failed=bool(code); spinner_stop(spin)
         for w in (pathentry,browse,development,stable,check,install,cc,cu): sensitive(w,1)
         sensitive(cu,companion_available)
         status,latest=result_text(code,out); labelset(state,s(status)); labelset(values[1],s(latest)); textset(buf,s(out or status),-1); refresh()
@@ -345,12 +352,12 @@ def desktop():
             message('Application shortcut added. Keep this executable in its current folder.')
         except (OSError,ValueError) as e: message(str(e))
     def tick(_):
-        nonlocal last_req
-        if toggled(watch) and not busy:
+        # A local file save is not an update request. Monitoring is opt-in,
+        # periodic only, and never installs. Manual checks remain immediate.
+        if monitor_due(toggled(watch), busy, time.monotonic(), last_check, last_failed):
             try:
-                path=Path(valid_path(getpath())); stamps=tuple(sorted((str(f),f.stat().st_mtime_ns) for f in (path.parent.parent/'WTF/Account').glob('*/SavedVariables/SepulcherMaps.lua')))
-                if stamps != last_req or time.monotonic()-last_check>=300:
-                    last_req=stamps; begin(quiet=True)
+                valid_path(getpath())
+                begin(quiet=True)
             except (ValueError,OSError): pass
         return 1
     def close(*_):
@@ -361,7 +368,7 @@ def desktop():
     on(browse,'clicked',choose); on(check,'clicked',lambda *_:begin()); on(install,'clicked',lambda *_:begin(True)); on(shortcut,'clicked',add_shortcut)
     on(pathentry,'changed',lambda *_:refresh()); on(stable,'toggled',lambda *_:labelset(values[1],s('—')))
     on(cc,'clicked',lambda *_:companion_begin()); on(cu,'clicked',lambda *_:companion_begin(True))
-    cb=C.CFUNCTYPE(B,P)(tick); callbacks.append(cb); timeout(10,C.cast(cb,P),None)
+    cb=C.CFUNCTYPE(B,P)(tick); callbacks.append(cb); timeout(60,C.cast(cb,P),None)
     refresh(); showall(window)
     if os.environ.get('SC_GUI_SMOKE_TEST') == '1':
         # For automated Xvfb tests only.
