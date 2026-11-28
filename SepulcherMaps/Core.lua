@@ -1,6 +1,6 @@
 local NAME, S = ...
 local defaults = { coordinates = true, smoothZoom = true,
-    movable = true, waypoints = true, opacity = 1, dungeonArt = true, zoneLevels = true }
+    movable = true, waypoints = true, opacity = 1, dungeonArt = true, zoneLevels = true, instanceFloors = true }
 function S.Number(n)
     return (not issecretvalue or not issecretvalue(n)) and type(n) == "number" and n == n and n > -math.huge and n < math.huge
 end
@@ -42,6 +42,7 @@ local function attach()
     S.InitWaypoints()
     S.InitDungeonArt()
     S.InitZoneLevels()
+    S.InitInstanceFloors()
     S.InitSettings()
     S.InstallEditModeGuard()
     S.Apply()
@@ -67,6 +68,13 @@ SLASH_SEPULCHERMAPS1 = "/sm"
 SLASH_SEPULCHERMAPS2 = "/sepulchermaps"
 SlashCmdList.SEPULCHERMAPS = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "dungeon" then
+        local id,kind,name=S.CurrentInstance()
+        if not id then S.Print("No readable instance identity (or combat/Edit Mode)."); return end
+        local floors=S.SelectInstanceFloor(id,kind)
+        S.Print(("Instance: %s (%d), type: %s. Static reference: %s."):format(name,id,kind,floors and "available" or "not available"))
+        return
+    end
     if msg == "reset" and S.db then
         if S.Blocked() then S.Print("Reset is unavailable during combat or Edit Mode."); return end
         S.db.position, S.db.size = nil,nil

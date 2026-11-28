@@ -98,22 +98,28 @@ local function refreshCoordinates()
 end
 local function updateTicker()
     if S.ticker then S.ticker:Cancel(); S.ticker=nil end
-    S.coordBar:SetShown(S.db.coordinates)
-    if not S.Blocked() and S.map:IsShown() and S.db.coordinates then
+    local show=S.db.coordinates and not (S.InstanceFloorVisible and S.InstanceFloorVisible())
+    S.coordBar:SetShown(show)
+    if not S.Blocked() and S.map:IsShown() and show then
         refreshCoordinates(); S.ticker=C_Timer.NewTicker(.15,refreshCoordinates)
     end
 end
 function S.OnShow()
     S.mapOpen=false
     if S.EditActive() then S.SuspendMap(); return end
-    layout(); S.OpenPlayerDungeon(S.map); S.Apply(); scheduleFit()
+    layout()
+    local native,gameID,kind,name=S.OpenPlayerDungeon(S.map)
+    S.Apply(); scheduleFit()
     S.mapOpen=true
+    if not native and gameID and S.ShowInstanceFloor then S.ShowInstanceFloor(gameID,kind,name) end
     if S.RefreshDungeonArt then S.RefreshDungeonArt(true) end
+    if S.InstanceFloorVisible and S.InstanceFloorVisible() then S.Apply() end
 end
 function S.Apply()
     if not S.map then return end
     if S.EditActive() then S.SuspendMap(); return end
     local m=S.map
+    if S.HideInstanceFloor and (S.Blocked() or not S.db.instanceFloors) then S.HideInstanceFloor(true) end
     S.mapOpen=m:IsShown()
     if S.toolbar then S.toolbar:Show() end
     local zoom=S.baseZoom
@@ -196,6 +202,7 @@ function S.InitMap(map)
         S.toolbar:Hide(); S.moveButton:Hide(); S.resizeButton:Hide(); S.coordBar:Hide()
         if S.settings then S.settings:Hide() end
         if S.pin then S.pin:Hide() end
+        if S.HideInstanceFloor then S.HideInstanceFloor(true) end
         if S.HideDungeonArt then S.HideDungeonArt() end
         if S.HideZoneLevels then S.HideZoneLevels() end
         if not S.Combat() then

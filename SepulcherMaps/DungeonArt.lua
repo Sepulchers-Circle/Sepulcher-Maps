@@ -123,7 +123,7 @@ function S.RefreshDungeonArt(allowCurrent)
     local id=m:GetMapID()
     if not S.Number(id) then fallbackMap=nil; S.HideDungeonArt(); return end
     if allowCurrent==true then fallbackMap=id elseif allowCurrent==false then fallbackMap=nil end
-    if not S.db.dungeonArt or S.Blocked() or not m:IsShown() then S.HideDungeonArt(); return end
+    if (S.InstanceFloorVisible and S.InstanceFloorVisible()) or not S.db.dungeonArt or S.Blocked() or not m:IsShown() then S.HideDungeonArt(); return end
     -- Preserve the current-instance fallback through settings and Edit Mode,
     -- but never through map navigation or closing the map.
     allowCurrent=fallbackMap==id

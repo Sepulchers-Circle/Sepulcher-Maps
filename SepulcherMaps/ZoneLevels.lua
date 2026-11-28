@@ -22,7 +22,7 @@ end
 function S.RefreshZoneLevels()
     if not label then return end
     local map = S.map
-    if not S.db.zoneLevels or S.Blocked() or not map:IsShown() then S.HideZoneLevels(); return end
+    if (S.InstanceFloorVisible and S.InstanceFloorVisible()) or not S.db.zoneLevels or S.Blocked() or not map:IsShown() then S.HideZoneLevels(); return end
     local canvas = map:GetCanvasContainer()
     -- Keep compact maps clear of the native navigation controls.
     if canvas:GetWidth() < 250 then S.HideZoneLevels(); return end

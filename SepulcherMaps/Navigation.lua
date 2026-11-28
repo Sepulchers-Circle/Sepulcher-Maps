@@ -27,13 +27,39 @@ function S.DungeonParentZone(id)
         visited[parent]=true; id=parent
     end
 end
+local function safe(v) return not issecretvalue or not issecretvalue(v) end
+function S.CurrentInstance()
+    if S.Blocked() or not IsInInstance or not GetInstanceInfo then return end
+    local ok,inside,kind=pcall(IsInInstance)
+    if not ok or not safe(inside) or not safe(kind) or inside~=true or (kind~="party" and kind~="raid") then return end
+    local success,name,instanceKind,_,_,_,_,_,gameID=pcall(GetInstanceInfo)
+    if not success or not safe(instanceKind) or instanceKind~=kind or not S.Number(gameID) or gameID<=0 then return end
+    if not safe(name) or type(name)~="string" then name="Dungeon" end
+    return gameID,kind,name
+end
 function S.OpenPlayerDungeon(map)
-    if S.Blocked() or not IsInInstance or not C_Map or not C_Map.GetBestMapForUnit then return end
-    local inside,kind=IsInInstance()
-    if not inside or (kind~="party" and kind~="raid") then return end
-    local ok,id=pcall(C_Map.GetBestMapForUnit,"player")
-    if not ok or not S.Number(id) or not isDungeon(mapInfo(id)) or not hasArt(id) then return end
-    if map:GetMapID()~=id then map:SetMapID(id) end
+    local gameID,kind,name=S.CurrentInstance()
+    if not gameID or not C_Map then return false,gameID,kind,name end
+    local function use(id)
+        if not S.Number(id) or not isDungeon(mapInfo(id)) or not hasArt(id) then return false end
+        local current=map:GetMapID()
+        if not safe(current) then return false end
+        if current~=id then
+            local ok=pcall(map.SetMapID,map,id)
+            if not ok then return false end
+        end
+        local shown=map:GetMapID()
+        return S.Number(shown) and shown==id
+    end
+    if C_Map.GetBestMapForUnit then
+        local ok,id=pcall(C_Map.GetBestMapForUnit,"player")
+        if ok and use(id) then return true,gameID,kind,name end
+    end
+    if MapUtil and MapUtil.GetDisplayableMapForPlayer then
+        local ok,id=pcall(MapUtil.GetDisplayableMapForPlayer)
+        if ok and use(id) then return true,gameID,kind,name end
+    end
+    return false,gameID,kind,name
 end
 function S.InstallDungeonNavigation(map)
     if not map.AddCanvasClickHandler then return end

@@ -1,0 +1,103 @@
+local S={}
+local secret={}
+issecretvalue=function(v)return v==secret end
+function S.Number(v)return v~=secret and type(v)=="number" and v==v and v>-math.huge and v<math.huge end
+local blocked=false
+S.Blocked=function()return blocked end
+Enum={UIMapType={Dungeon=4,Micro=5,Zone=3}}
+local best,display=10,10
+local maps={[10]={mapType=3,parentMapID=0},[11]={mapType=4,parentMapID=10}}
+C_Map={GetBestMapForUnit=function()return best end,GetMapInfo=function(id)return maps[id]end,GetMapArtLayers=function(id)return id==11 and {{}} or nil end}
+MapUtil={GetDisplayableMapForPlayer=function()return display end}
+local kind,gameID="party",36
+IsInInstance=function()return true,kind end
+GetInstanceInfo=function()return "The Deadmines",kind,nil,nil,nil,nil,nil,gameID end
+assert(loadfile("SepulcherMaps/Navigation.lua"))("SepulcherMaps",S)
+assert(loadfile("SepulcherMaps/InstanceFloorData.lua"))("SepulcherMaps",S)
+assert(loadfile("SepulcherMaps/InstanceFloors.lua"))("SepulcherMaps",S)
+local id=10
+local map={GetMapID=function()return id end,SetMapID=function(_,v)id=v end}
+local native,instance,ty=S.OpenPlayerDungeon(map)
+assert(not native and instance==36 and ty=="party" and id==10)
+display=11; native=S.OpenPlayerDungeon(map); assert(native and id==11)
+best=11; display=10; id=10; assert(S.OpenPlayerDungeon(map) and id==11)
+best=secret; display=10; id=10; assert(not S.OpenPlayerDungeon(map))
+blocked=true; assert(not S.OpenPlayerDungeon(map)); blocked=false
+gameID=secret; assert(not S.OpenPlayerDungeon(map)); gameID=36
+local known,loose=true,false
+C_UIFileAsset={IsKnownFile=function()return known end,IsLooseFile=function()return loose end}
+local floors=S.SelectInstanceFloor(36,"party"); assert(#floors==2 and #floors[1]==12)
+assert(not S.SelectInstanceFloor(36,"raid"))
+assert(not S.SelectInstanceFloor(43,"party"))
+assert(not S.SelectInstanceFloor(999999,"party"))
+known=false; assert(not S.SelectInstanceFloor(36,"party"))
+known=true; loose=true; assert(not S.SelectInstanceFloor(36,"party"))
+loose=false; known=secret; assert(not S.SelectInstanceFloor(36,"party"))
+known=true; C_UIFileAsset.IsKnownFile=function()error("unavailable")end; assert(not S.SelectInstanceFloor(36,"party"))
+print("Dungeon selection, public native asset validation, and missing/mismatched data tests passed")
+
+-- Lifecycle and user input test with a small mock of ordinary frame methods.
+local function widget()
+    local w={shown=true,width=600,height=400,h=0,v=0,scripts={},hooks={}}
+    local methods={"SetPoint","ClearAllPoints","SetFrameLevel","SetBackdrop","SetBackdropColor","SetBackdropBorderColor","EnableMouse","EnableMouseWheel","SetJustifyH","SetWordWrap","SetTexCoord","SetScrollChild"}
+    for _,m in ipairs(methods) do w[m]=function()end end
+    function w:SetText(t)self.text=t end
+    function w:SetTexture(t)self.texture=t; return true end
+    function w:SetEnabled(b)self.enabled=b end
+    function w:SetSize(a,b)self.width,self.height=a,b end
+    function w:GetSize()return self.width,self.height end
+    function w:GetWidth()return self.width end
+    function w:GetHeight()return self.height end
+    function w:GetFrameLevel()return 1 end
+    function w:GetEffectiveScale()return 1 end
+    function w:GetLeft()return 0 end
+    function w:GetTop()return 400 end
+    function w:GetHorizontalScroll()return self.h end
+    function w:GetVerticalScroll()return self.v end
+    function w:SetHorizontalScroll(x)self.h=x end
+    function w:SetVerticalScroll(y)self.v=y end
+    function w:SetScript(k,v)self.scripts[k]=v end
+    function w:HookScript(k,v)self.hooks[k]=v end
+    function w:Show()self.shown=true end
+    function w:Hide()self.shown=false; if self.hooks.OnHide then self.hooks.OnHide(self) end end
+    function w:IsShown()return self.shown end
+    function w:CreateTexture()local t=widget(); textures[#textures+1]=t; return t end
+    function w:CreateFontString()return widget()end
+    return w
+end
+textures={}
+local viewport
+CreateFrame=function(kind) local w=widget(); if kind=="ScrollFrame" then viewport=w end; return w end
+S.Button=function()return widget()end
+S.map=widget()
+local canvas=widget()
+function S.map:GetCanvasContainer()return canvas end
+S.map.OnMapChanged=function()end
+hooksecurefunc=function(obj,key,cb)obj.mapChanged=cb end
+S.db={instanceFloors=true,smoothZoom=true}
+local applied=0
+S.Apply=function()applied=applied+1 end
+C_UIFileAsset.IsKnownFile=function()return true end
+S.InitInstanceFloors()
+assert(S.ShowInstanceFloor(36,"party","The Deadmines"))
+assert(S.InstanceFloorVisible() and textures[1].texture==449591)
+assert(textures[4].width>0 and textures[12].height>0)
+GetCursorPosition=function()return 300,200 end
+viewport.scripts.OnMouseWheel(viewport,1)
+assert(viewport.h>0 or viewport.v>0)
+IsShiftKeyDown=function()return false end
+IsControlKeyDown=IsShiftKeyDown
+IsAltKeyDown=IsShiftKeyDown
+viewport.scripts.OnMouseUp(viewport,"RightButton")
+assert(not S.InstanceFloorVisible() and not textures[1].texture and applied==1)
+assert(S.ShowInstanceFloor(36,"party","The Deadmines"))
+assert(viewport.h==0 and viewport.v==0)
+S.map.mapChanged()
+assert(not S.InstanceFloorVisible() and not textures[1].texture and applied==2)
+assert(S.ShowInstanceFloor(36,"party","The Deadmines"))
+S.map:Hide()
+assert(not S.InstanceFloorVisible() and not textures[1].texture)
+S.map:Show()
+blocked=true; assert(not S.ShowInstanceFloor(36,"party","The Deadmines")); blocked=false
+S.db.instanceFloors=false; assert(not S.ShowInstanceFloor(36,"party","The Deadmines"))
+print("Static map opening, texture cleanup, zoom reset, right-click and native navigation lifecycle passed")
