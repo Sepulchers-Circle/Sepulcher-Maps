@@ -13,6 +13,9 @@ ZoneLevels.lua
 InstanceFloorData.lua
 InstanceMinimapData.lua
 DungeonPlayerMap.lua
+DungeonEstimateTaxiData.lua
+DungeonEstimateSolver.lua
+DungeonEstimate.lua
 FloorMarkers.lua
 DungeonBossData.lua
 DungeonBossMarkers.lua

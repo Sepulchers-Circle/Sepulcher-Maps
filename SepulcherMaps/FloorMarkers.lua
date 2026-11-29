@@ -1,7 +1,7 @@
 local _, S = ...
 -- Exact native floor matches and validated static world-frame projections.
--- Read ordinary C_Map positions directly. Never substitute UnitPosition,
--- combat logs, subzones, network messages, or any other location proxy.
+-- Prefer ordinary C_Map positions and native display. Optional experimental
+-- self-only distance estimates are separate; no secret values or party proxies.
 local context, timer
 local pool={}
 local poolsByPaper={}
@@ -66,7 +66,7 @@ function S.ProjectFloorMarker(c,x,y)
 end
 local function hide(pin)
     if GameTooltip and GameTooltip:IsOwned(pin) then GameTooltip:Hide() end
-    pin:Hide(); pin.unit=nil
+    pin:Hide(); pin.unit=nil; pin.estimated=nil
 end
 local function hideNative()
     if nativePin then nativePin:Hide() end
@@ -122,6 +122,7 @@ local function renderNative(c)
 end
 function S.StopFloorMarkers()
     if timer then timer:Cancel(); timer=nil end
+    if S.StopDungeonEstimate then S.StopDungeonEstimate() end
     hideAll(); context=nil
 end
 local function label(c,s)
@@ -149,6 +150,9 @@ local function acquire(c,unit)
     pin.icon=tex
     pin:SetScript("OnEnter",function(self)
         if S.ViewBlocked() or not self.unit then return end
+        if self.estimated then
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Approximate position"); GameTooltip:AddLine("Experimental navigation estimate",.9,.8,.5); GameTooltip:Show(); return
+        end
         local name=call(UnitName,self.unit)
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
         GameTooltip:SetText(type(name)=="string" and name or (self.unit=="player" and "You" or "Party member"))
@@ -163,7 +167,7 @@ local function place(c,unit,x,y)
     local w,h=c.paper:GetSize()
     if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
     local pin=acquire(c,unit)
-    pin.unit=unit
+    pin.unit=unit; pin.estimated=nil
     pin:ClearAllPoints(); pin:SetPoint("CENTER",c.paper,"TOPLEFT",u*w,-v*h)
     if unit=="player" then
         local facing=call(GetPlayerFacing)
@@ -188,9 +192,25 @@ local function place(c,unit,x,y)
     end
     pin:Show(); return true
 end
+local function estimated(c)
+    if not S.EstimateDungeonPosition then return false end
+    local x,y=S.EstimateDungeonPosition(c.gameID,c.floor)
+    if not S.Point(x,y) then return false end
+    local w,h=c.paper:GetSize()
+    if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
+    hideAll()
+    local pin=acquire(c,"player");pin.unit="player";pin.estimated=true
+    pin:ClearAllPoints();pin:SetPoint("CENTER",c.paper,"TOPLEFT",x*w,-y*h)
+    pin.icon:SetTexture("Interface\\Minimap\\UI-Minimap-Party")
+    if pin.icon.SetRotation then pin.icon:SetRotation(0) end
+    pin.icon:SetVertexColor(1,.75,.2);pin:Show()
+    label(c,"approximate position (experimental)")
+    return true
+end
 function S.RefreshFloorMarkers()
     local c=context
     if not eligible(c) then
+        if S.StopDungeonEstimate then S.StopDungeonEstimate() end
         hideAll()
         if c then label(c,"positions unavailable") end
         if timer then timer:Cancel(); timer=nil end
@@ -200,23 +220,24 @@ function S.RefreshFloorMarkers()
         local id,cal,_,nativeOnly=S.ResolveFloorPositionMap(c.gameID,c.floor)
         c.positionMap,c.calibration,c.nativeOnly=id,cal,nativeOnly
     end
-    if not c.positionMap then hideAll(); label(c,"no matching client position map"); return end
+    if not c.positionMap then if estimated(c) then return end; hideAll(); label(c,"no matching client position map"); return end
     if c.nativeOnly then
         local id,cal,_,nativeOnly=S.ResolveFloorPositionMap(c.gameID,c.floor)
         if not id then
             c.positionMap,c.calibration,c.nativeOnly=nil,nil,nil
-            hideAll(); label(c,"no matching client position map"); return
+            if estimated(c) then return end; hideAll(); label(c,"no matching client position map"); return
         end
         c.positionMap,c.calibration,c.nativeOnly=id,cal,nativeOnly
     end
-    if not S.PositionMapIsCurrent(c.gameID,c.positionMap) then hideAll(); label(c,"different floor"); return end
+    if not S.PositionMapIsCurrent(c.gameID,c.positionMap) then if S.StopDungeonEstimate then S.StopDungeonEstimate() end; hideAll(); label(c,"different floor"); return end
     -- Respect the native map's explicit icon visibility policy.
     if C_Map and C_Map.GetMapDisplayInfo and not iconsAllowed(c.positionMap) then
-        hideAll(); label(c,"player icons unavailable"); return
+        if S.StopDungeonEstimate then S.StopDungeonEstimate() end; hideAll(); label(c,"player icons unavailable"); return
     end
     if not c.calibration then c.calibration=S.CalibrateFloor(c.floor) end
-    if not c.calibration then hideAll(); label(c,"map calibration unavailable"); return end
+    if not c.calibration then if estimated(c) then return end; hideAll(); label(c,"map calibration unavailable"); return end
     if c.nativeOnly then
+        if estimated(c) then return end
         for _,pin in pairs(pool) do hide(pin) end
         if renderNative(c) then label(c,"native player arrow requested (client controls visibility)")
         else hideNative(); label(c,"native player arrow unavailable") end
@@ -225,8 +246,10 @@ function S.RefreshFloorMarkers()
     local x,y=S.ReadFloorUnit(c.positionMap,"player")
     local native=false
     if x and S.ProjectFloorMarker(c.calibration,x,y) then
+        if S.StopDungeonEstimate then S.StopDungeonEstimate() end
         hideNative()
     else
+        if estimated(c) then return end
         native=renderNative(c)
     end
     if native then
@@ -269,6 +292,7 @@ function S.SyncFloorMarkers()
     local c=context
     if not c then return end
     if not eligible(c) then
+        if S.StopDungeonEstimate then S.StopDungeonEstimate() end
         hideAll(); if timer then timer:Cancel(); timer=nil end
         label(c,"positions unavailable")
     else
@@ -312,5 +336,6 @@ function S.PlayerMarkerDiagnostic()
         lines[#lines+1]="Native arrow uses Classic texture; rendering must be visually confirmed."
         lines[#lines+1]="The full-size dungeon reference starts tracking automatically."
     end
+    if S.DungeonEstimateStatus then lines[#lines+1]="Experimental estimate: "..S.DungeonEstimateStatus() end
     return table.concat(lines,"\n")
 end
