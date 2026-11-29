@@ -82,3 +82,6 @@ Original blue-and-gold outlined arrow, with a separate grey held texture. When p
 
 ## Unreleased — automatic floor switching and remembered reference
 The visible own-dungeon reference follows unique current public map identity or a fresh unambiguous experimental floor hint, checking every 0.5 seconds. Unknown/overlapping floors keep the current reference; manual browsing remains until a different detected player floor. Reopening prefers exact current identity, then the last selected reference (one local instance/map identifier, no coordinates or history). Explicit wing selection remains isolated. Native map handling unchanged; live verification required.
+
+## Unreleased — independent party markers
+Enable Dungeon party markers in settings. Readable connected visible party members render even if the player's position is estimated or unavailable. Missing positions on an exact calibrated axis-aligned reference may request native client-rendered dots, with no inspection of native coordinates. Native requests are not confirmed visibility. No party estimates, communication, or stored positions; unavailable or suppressed locations remain hidden.

@@ -61,7 +61,7 @@ party=nil;tick.fn();assert(frames[1].shown and not frames[2].shown)
 party=CreateVector2D(.45,.45)
 S.db.floorPartyMarkers=false;local onlyReads=reads;S.SyncFloorMarkers();assert(reads==onlyReads+1 and frames[1].shown and not frames[2].shown and status.text=="Reference · player position")
 S.db.floorPartyMarkers=true;S.SyncFloorMarkers();assert(frames[2].shown)
-player=nil;tick.fn();assert(not frames[1].shown and status.text=="Reference · player position unavailable")
+player=nil;tick.fn();assert(not frames[1].shown and frames[2].shown and status.text=="Reference · player position unavailable · 1 party")
 player=p;tick.fn();assert(frames[1].shown)
 blocked=true;tick.fn();assert(tick.cancelled and not frames[1].shown)
 blocked=false;S.SyncFloorMarkers();assert(not tick.cancelled and frames[1].shown)
@@ -89,6 +89,7 @@ local fw,fh,ox,oy=S.NativePlayerFrameGeometry({.25,.25,.75,.75},600,400)
 assert(fw==1200 and fh==800 and ox==-300 and oy==200)
 assert(not S.NativePlayerFrameGeometry({.25,.25,.25,.75},600,400))
 local native,adds,finals,clips= nil,0,0,false
+local nativeUnits={}
 paper.SetClipsChildren=function(_,v)clips=v end
 local originalCreate=CreateFrame
 CreateFrame=function(kind,_,parent)
@@ -96,8 +97,12 @@ CreateFrame=function(kind,_,parent)
     native=widget()
     function native:GetParent()return parent end
     function native:SetUiMapID(id)assert(id==2548)end
-    function native:ClearUnits()end
-    function native:AddUnit(unit,atlas,_,_,_,_,_,_,_,facing)assert(unit=="player" and atlas=="Interface\\WorldMap\\WorldMapArrow" and facing==true);adds=adds+1 end
+    function native:ClearUnits()nativeUnits={} end
+    function native:AddUnit(unit,atlas,_,_,_,_,_,_,_,facing)
+        if unit=="player" then assert(atlas=="Interface\\WorldMap\\WorldMapArrow" and facing==true)
+        else assert(unit=="party1" and atlas=="Interface\\Minimap\\UI-Minimap-Party" and facing==false) end
+        nativeUnits[unit]=true;adds=adds+1
+    end
     function native:FinalizeUnits()finals=finals+1 end
     return native
 end
@@ -146,7 +151,7 @@ S.db.floorPartyMarkers=true
 player=p
 local beforeReads=reads
 S.StartFloorMarkers(paper,status,3039,floor,"Native only")
-assert(native.shown and reads==beforeReads)
+assert(native.shown and reads==beforeReads and nativeUnits.player and nativeUnits.party1)
 tick.fn();assert(native.shown and reads==beforeReads)
 C_Map.GetMapDisplayInfo=function()return true end
 tick.fn();assert(not native.shown and reads==beforeReads)
@@ -156,6 +161,27 @@ tick.fn();assert(not native.shown and reads==beforeReads)
 S.StopFloorMarkers()
 S.ResolveFloorPositionMap=originalResolve
 print("Native-only fallback respects display policy without reading coordinates")
+
+-- A readable party member is independent of the player; a missing party
+-- position is delegated to native display without duplicating player dots.
+S.Blocked=function()return false end
+player=p;party=nil
+S.StartFloorMarkers(paper,status,3039,floor,"Reference")
+assert(frames[1].shown and native.shown and nativeUnits.party1 and not nativeUnits.player)
+assert(status.text:find("1 native requested",1,true))
+local stableAdds=adds;tick.fn();assert(adds==stableAdds)
+party=CreateVector2D(.45,.45);tick.fn()
+assert(frames[2].shown and not native.shown)
+party=nil;tick.fn();assert(native.shown)
+S.db.floorPartyMarkers=false;tick.fn();assert(not native.shown)
+S.db.floorPartyMarkers=true;tick.fn();assert(native.shown)
+UnitIsConnected=function()return false end
+tick.fn();assert(not native.shown)
+UnitIsConnected=UnitIsVisible
+party=CreateVector2D(.1,.1);tick.fn();assert(not native.shown and not frames[2].shown)
+party=CreateVector2D(.45,.45)
+S.StopFloorMarkers()
+print("Independent party rendering, native fallback, no duplicates, toggle and roster cleanup passed")
 
 -- Estimate marker uses bundled arrow art, clearly labelled and
 -- positioned above other pins. Switching to direct position restores native art.
@@ -187,6 +213,7 @@ S.db.experimentalDungeonEstimate=true
 S.ResolveFloorPositionMap=function()return 2548,{0,0,1,1},4,true end
 S.EstimateDungeonPosition=function()return .35,.6,.5 end
 local estimatePaper=widget()
+S.db.floorPartyMarkers=false
 S.StartFloorMarkers(estimatePaper,status,3039,floor,"Reference")
 local ep=assert(estimatePin)
 assert(ep.shown and ep.estimated and ep.level==9 and ep.estimateText.text=="YOU")
@@ -233,3 +260,13 @@ player=p;tick.fn()
 assert(ep.shown and not ep.estimated and ep.icon.shown and not ep.estimateCore.shown and not ep.estimateText.shown)
 S.StopFloorMarkers();assert(not ep.shown and not ep.scripts.OnUpdate and not ep.motion)
 print("Bundled estimate arrow, eased motion, unchanged targets, large relocations, combat hold, direct-position transition and cleanup passed")
+
+-- Party rendering coexists with a self estimate on the exact calibrated floor.
+player=nil;party=CreateVector2D(.45,.45)
+S.db.floorPartyMarkers=true
+S.ResolveFloorPositionMap=function()return 2548,{0,0,1,1},4,false end
+S.EstimateDungeonPosition=function()return .35,.6,.5 end
+S.StartFloorMarkers(estimatePaper,status,3039,floor,"Reference")
+assert(ep.shown and ep.estimated and estimatePin~=ep and estimatePin.shown and estimatePin.unit=="party1")
+S.StopFloorMarkers();assert(not ep.shown and not estimatePin.shown)
+print("Self estimate and readable party marker coexistence passed")

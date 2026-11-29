@@ -94,14 +94,16 @@ function S.NativePlayerFrameGeometry(cal,w,h)
     local fw,fh=w/(cal[3]-cal[1]),h/(cal[4]-cal[2])
     return fw,fh,-cal[1]*fw,cal[2]*fh
 end
-local function renderNative(c)
+local function renderNative(c,player,party)
+    if not player and #party==0 then hideNative();return false end
+    if not c.positionMap or not c.calibration then hideNative();return false end
     -- The frame spans the original public map extent and is clipped to
     -- the calibrated reference. This is ordinary client-side map drawing,
     -- not a request for or a reconstruction of restricted coordinates.
-    if c.calibration.affine or not iconsAllowed(c.positionMap) or not c.paper.SetClipsChildren then return false end
+    if c.calibration.affine or not iconsAllowed(c.positionMap) or not c.paper.SetClipsChildren then hideNative();return false end
     local w,h=c.paper:GetSize()
     local fw,fh,x,y=S.NativePlayerFrameGeometry(c.calibration,w,h)
-    if not fw then return false end
+    if not fw then hideNative();return false end
     if not nativePin or nativePin:GetParent()~=c.paper then
         hideNative()
         local ok,p=pcall(CreateFrame,"UnitPositionFrame",nil,c.paper)
@@ -115,16 +117,22 @@ local function renderNative(c)
         nativePin:ClearAllPoints()
         nativePin:SetPoint("TOPLEFT",c.paper,"TOPLEFT",x,y)
         nativePin:SetSize(fw,fh)
-        if c.nativeMap~=c.positionMap then
+        local signature=(player and "player;" or "")..table.concat(party,";")
+        if c.nativeMap~=c.positionMap or c.nativeUnits~=signature then
             nativePin:SetUiMapID(c.positionMap)
             nativePin:ClearUnits()
-            nativePin:AddUnit("player",PLAYER_ARROW_TEXTURE,27,27,1,1,1,1,7,true)
+            if player then nativePin:AddUnit("player",PLAYER_ARROW_TEXTURE,27,27,1,1,1,1,7,true) end
+            for _,unit in ipairs(party) do
+                -- Ordinary display-only group dot. Client owns visibility
+                -- and position; no reads from its native renderer.
+                nativePin:AddUnit(unit,"Interface\\Minimap\\UI-Minimap-Party",14,14,.35,.8,1,1,5,false)
+            end
             nativePin:FinalizeUnits()
-            c.nativeMap=c.positionMap
+            c.nativeMap,c.nativeUnits=c.positionMap,signature
         end
         nativePin:Show()
     end)
-    if not ok then hideNative(); c.nativeMap=nil; return false end
+    if not ok then hideNative(); c.nativeMap,c.nativeUnits=nil,nil; return false end
     return true
 end
 function S.StopFloorMarkers()
@@ -205,6 +213,36 @@ local function place(c,unit,x,y)
     end
     pin:Show(); return true
 end
+-- Party rendering is independent of whether our own position is readable.
+-- Missing positions may be requested from the native display frame ONLY on
+-- the exact calibrated map; no estimates, communications or retained positions.
+local function renderParty(c,wantPlayer)
+    local count,missing=0,{}
+    local usable=c.positionMap and c.calibration and
+        (not C_Map or not C_Map.GetMapDisplayInfo or iconsAllowed(c.positionMap))
+    for i=1,4 do
+        local unit="party"..i
+        local shown=false
+        if usable and S.db.floorPartyMarkers==true and call(UnitIsVisible,unit)==true and call(UnitIsConnected,unit)==true then
+            local x,y
+            if not c.nativeOnly then x,y=S.ReadFloorUnit(c.positionMap,unit) end
+            if x then
+                -- A readable out-of-reference point is not a missing position.
+                shown=place(c,unit,x,y)
+                if shown then count=count+1 end
+            else missing[#missing+1]=unit end
+        end
+        if not shown and pool[unit] then hide(pool[unit]) end
+    end
+    local native=renderNative(c,wantPlayer,missing)
+    local requested=native and #missing or 0
+    local suffix=""
+    if S.db.floorPartyMarkers then
+        suffix=(" · %d party"):format(count)
+        if requested>0 then suffix=suffix..(" + %d native requested"):format(requested) end
+    end
+    return native,count,requested,suffix
+end
 -- Presentation only: interpolate between accepted fixes, never extrapolate.
 -- No extra navigation calls; the handler runs only while the arrow is moving.
 local function drawEstimate(pin,c,x,y)
@@ -275,8 +313,6 @@ local function estimated(c)
     if not S.Point(x,y) then return false end
     local w,h=c.paper:GetSize()
     if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
-    hideNative()
-    for unit,other in pairs(pool) do if unit~="player" then hide(other) end end
     local pin=acquire(c,"player")
     local wasHeld=pin.held
     pin.unit="player";pin.estimated=true;pin.held=held==true
@@ -314,7 +350,8 @@ local function estimated(c)
     core:SetVertexColor(1,1,1,1)
     pin.icon:Hide();pin.estimateCore:Show();pin.estimateText:Show()
     pin:Show()
-    label(c,((held and "last known (tracking paused)" or "approximate position").." (%.1f, %.1f)"):format(x*100,y*100))
+    local _,_,_,suffix=renderParty(c,false)
+    label(c,((held and "last known (tracking paused)" or "approximate position").." (%.1f, %.1f)"):format(x*100,y*100)..suffix)
     return true
 end
 function S.RefreshFloorMarkers()
@@ -348,45 +385,28 @@ function S.RefreshFloorMarkers()
     if not c.calibration then if estimated(c) then return end; hideAll(); label(c,"map calibration unavailable"); return end
     if c.nativeOnly then
         if estimated(c) then return end
-        for _,pin in pairs(pool) do hide(pin) end
-        if renderNative(c) then label(c,"native player arrow requested (client controls visibility)")
-        else hideNative(); label(c,"native player arrow unavailable") end
+        if pool.player then hide(pool.player) end
+        local native,_,_,suffix=renderParty(c,true)
+        if native then label(c,"native player arrow requested (client controls visibility)"..suffix)
+        else label(c,"native player arrow unavailable"..suffix) end
         return
     end
     local x,y=S.ReadFloorUnit(c.positionMap,"player")
-    local native=false
     if x and S.ProjectFloorMarker(c.calibration,x,y) then
         if S.StopDungeonEstimate then S.StopDungeonEstimate() end
-        hideNative()
-    else
-        if estimated(c) then return end
-        native=renderNative(c)
-    end
-    if native then
-        if pool.player then hide(pool.player) end
-        if not S.db.floorPartyMarkers then
-            for unit,pin in pairs(pool) do if unit~="player" then hide(pin) end end
-            label(c,"native player arrow requested (client controls visibility)")
+        if place(c,"player",x,y) then
+            local _,count,requested,suffix=renderParty(c,false)
+            if S.db.floorPartyMarkers then
+                label(c,("you + %d party"):format(count)..(requested>0 and (" + %d native requested"):format(requested) or ""))
+            else label(c,"player position") end
             return
         end
-    else
-        hideNative()
-        if not x then hideAll(); label(c,"player position unavailable"); return end
-        if not place(c,"player",x,y) then hideAll(); label(c,"position outside reference"); return end
     end
-    local count=0
-    for i=1,4 do
-        local unit="party"..i
-        -- Only visible, connected group members; never query proxies for
-        -- absent/restricted players or infer a position from their actions.
-        if S.db.floorPartyMarkers==true and call(UnitIsVisible,unit)==true and call(UnitIsConnected,unit)==true then
-            local a,b=S.ReadFloorUnit(c.positionMap,unit)
-            if a and place(c,unit,a,b) then count=count+1
-            elseif pool[unit] then hide(pool[unit]) end
-        elseif pool[unit] then hide(pool[unit]) end
-    end
-    if native then label(c,("native arrow requested · %d party"):format(count))
-    elseif S.db.floorPartyMarkers then label(c,("you + %d party"):format(count)) else label(c,"player position") end
+    if estimated(c) then return end
+    if pool.player then hide(pool.player) end
+    local native,_,_,suffix=renderParty(c,true)
+    if native then label(c,"native arrow requested"..suffix)
+    else label(c,(x and "position outside reference" or "player position unavailable")..suffix) end
 end
 function S.StartFloorMarkers(paper,status,gameID,floor,base)
     S.StopFloorMarkers()
