@@ -1,5 +1,5 @@
 local _, S = ...
--- Exact native artwork matches and the calibrated Krol'dok reference are supported.
+-- Exact native floor matches and validated static world-frame projections.
 -- Read ordinary C_Map positions directly. Never substitute UnitPosition,
 -- combat logs, subzones, network messages, or any other location proxy.
 local context, timer
@@ -31,16 +31,17 @@ end
 -- to the world-coordinate API. Confirm the exact returned UI map, and
 -- north-up axis alignment before allowing any crop-relative display.
 function S.CalibrateFloor(floor)
-    if type(floor)~="table" or floor.positionMap~=2548 or not C_Map or not CreateVector2D then return end
+    if type(floor)~="table" or not S.Number(floor.positionMap) or not C_Map or not CreateVector2D then return end
+    local mapID=floor.positionMap
     local b=floor.northBounds
     if type(b)~="table" or #b~=4 then return end
     for i=1,4 do if not S.Number(b[i]) then return end end
     if b[3]<=b[1] or b[4]<=b[2] then return end
-    local c=call(C_Map.GetWorldPosFromMapPos,2548,CreateVector2D(.5,.5))
+    local c=call(C_Map.GetWorldPosFromMapPos,mapID,CreateVector2D(.5,.5))
     if not S.Number(c) then return end
     local function corner(n,w)
-        local id,p=call(C_Map.GetMapPosFromWorldPos,c,CreateVector2D(n,w),2548)
-        if not S.Number(id) or id~=2548 then return end
+        local id,p=call(C_Map.GetMapPosFromWorldPos,c,CreateVector2D(n,w),mapID)
+        if not S.Number(id) or id~=mapID then return end
         return point(p)
     end
     local l,t=corner(b[3],b[4])
@@ -53,7 +54,14 @@ function S.CalibrateFloor(floor)
 end
 function S.ProjectFloorMarker(c,x,y)
     if type(c)~="table" or not S.Point(x,y) then return end
-    local u,v=(x-c[1])/(c[3]-c[1]),(y-c[2])/(c[4]-c[2])
+    local u,v
+    if c.affine then
+        local a=c.affine
+        u,v=a[1]*x+a[2]*y+a[3],a[4]*x+a[5]*y+a[6]
+    else
+        if not S.Point(c[1],c[2]) or not S.Point(c[3],c[4]) or c[3]<=c[1] or c[4]<=c[2] then return end
+        u,v=(x-c[1])/(c[3]-c[1]),(y-c[2])/(c[4]-c[2])
+    end
     if S.Point(u,v) then return u,v end
 end
 local function hide(pin)
@@ -83,7 +91,7 @@ local function renderNative(c)
     -- The frame spans the original public map extent and is clipped to
     -- the calibrated reference. This is ordinary client-side map drawing,
     -- not a request for or a reconstruction of restricted coordinates.
-    if not iconsAllowed(c.positionMap) or not c.paper.SetClipsChildren then return false end
+    if c.calibration.affine or not iconsAllowed(c.positionMap) or not c.paper.SetClipsChildren then return false end
     local w,h=c.paper:GetSize()
     local fw,fh,x,y=S.NativePlayerFrameGeometry(c.calibration,w,h)
     if not fw then return false end
@@ -160,7 +168,7 @@ local function place(c,unit,x,y)
     if unit=="player" then
         local facing=call(GetPlayerFacing)
         local arrow=false
-        if S.Number(facing) and pin.icon.SetRotation then
+        if not c.calibration.affine and S.Number(facing) and pin.icon.SetRotation then
             local ok,result=pcall(pin.icon.SetTexture,pin.icon,PLAYER_ARROW_TEXTURE)
             arrow=ok and safe(result) and result~=false
         end
@@ -272,6 +280,14 @@ function S.PlayerMarkerDiagnostic()
         "Public player position on minimap ID: "..readable(mini).."; on player map ID: "..readable(best)..".",
         "Facing: "..(S.Number(call(GetPlayerFacing)) and "readable" or "unavailable").."."
     }
+    if id and kind=="party" then
+        local floors=S.SelectInstanceFloor and S.SelectInstanceFloor(id,kind)
+        for i,floor in ipairs(floors or {}) do
+            local mapID,cal=S.ResolveFloorPositionMap(id,floor)
+            if mapID and not cal then cal=S.CalibrateFloor(floor) end
+            lines[#lines+1]=("Floor %d: map %s; calibration %s; public position %s."):format(i,mapLabel(mapID),cal and (cal.affine and "affine (readable only)" or "valid") or "unavailable",readable(mapID))
+        end
+    end
     if id==3039 and kind=="party" then
         local floor=S.InstanceMinimapData and S.InstanceMinimapData[3039] and S.InstanceMinimapData[3039][1]
         local cal=floor and S.CalibrateFloor(floor)

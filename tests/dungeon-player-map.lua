@@ -17,3 +17,34 @@ current=36;assert(not S.ResolveFloorPositionMap(70,art))
 current=70;C_Map.GetMapArtLayerTextures=function()return nil end
 assert(not S.ResolveFloorPositionMap(70,art))
 print("Exact floor identity and current-floor selection passed")
+
+-- Forever may expose the current dungeon map ID without returning map art.
+art.positionMap=230; art2.positionMap=231
+C_Map.GetMapArtLayers=function()return {} end
+C_Map.GetMapArtLayerTextures=function()return nil end
+local resolved,cal=S.ResolveFloorPositionMap(70,art2)
+assert(resolved==231 and cal[1]==0 and cal[4]==1)
+assert(not S.ResolveFloorPositionMap(70,art))
+C_Map.GetMapArtLayers=function()return {{}} end
+assert(not S.ResolveFloorPositionMap(70,art2))
+C_Map.GetMapArtLayers=function()return {} end
+C_Map.GetMapArtLayerTextures=function()return {999} end
+assert(not S.ResolveFloorPositionMap(70,art2))
+-- Static map corners, matching world identity, and rotation support.
+CreateVector2D=function(x,y)return {GetXY=function()return x,y end}end
+current=2998
+local newFloor={tiles={},worldFrame={1,0,0,0,1,0}}
+S.InstanceMinimapData={[2998]={newFloor}}
+C_Map.GetBestMapForUnit=function()return 500 end
+C_Map.GetWorldPosFromMapPos=function(id,v)return 2998,v end
+local map,cal=S.ResolveFloorPositionMap(2998,newFloor)
+assert(map==500 and cal[1]==0 and cal[4]==1)
+newFloor.worldFrame={0,1,0,-1,0,1}
+map,cal=S.ResolveFloorPositionMap(2998,newFloor)
+assert(map==500 and cal.affine and cal.affine[2]==1 and cal.affine[4]==-1)
+S.InstanceMinimapData[2998][2]={tiles={}}
+assert(not S.ResolveFloorPositionMap(2998,newFloor))
+S.InstanceMinimapData[2998][2]=nil
+C_Map.GetWorldPosFromMapPos=function(id,v)return 0,v end
+assert(not S.ResolveFloorPositionMap(2998,newFloor))
+print("Forever current floor identity fallback, static affine, world and ambiguity guards passed")

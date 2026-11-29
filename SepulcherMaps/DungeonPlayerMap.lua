@@ -16,12 +16,68 @@ local candidateByFirstTile={
     [447650]=243,[448322]=317,[448334]=318,[449676]=280,[449688]=281,[449736]=213,[449508]=235,
     [449520]=236,[449532]=237,[449544]=238,[449556]=239,[449568]=240,
 }
+local function currentMap()
+    if not C_Map then return end
+    local best=call(C_Map.GetBestMapForUnit,"player")
+    local mini=C_Minimap and call(C_Minimap.GetUiMapID)
+    if S.Number(best) and best>0 then return best end
+    if S.Number(mini) and mini>0 then return mini end
+end
+local function isDungeonMap(id)
+    local info=C_Map and call(C_Map.GetMapInfo,id)
+    local ty=type(info)=="table" and info.mapType
+    return S.Number(ty) and (ty==((Enum and Enum.UIMapType and Enum.UIMapType.Dungeon) or 4) or ty==((Enum and Enum.UIMapType and Enum.UIMapType.Micro) or 5))
+end
+-- For the new references, static map corners are the ONLY world positions
+-- supplied to the API. Never transform a live unit position through it.
+-- Refuse a different world ID, non-affine map, or ambiguous stacked floors.
+function S.CalibrateWorldFrame(gameID,mapID,floor)
+    local f=floor and floor.worldFrame
+    if type(f)~="table" or #f~=6 or not C_Map or not CreateVector2D or not C_Map.GetWorldPosFromMapPos then return end
+    for i=1,6 do if not S.Number(f[i]) then return end end
+    local function sample(x,y)
+        local ok,id,v=pcall(C_Map.GetWorldPosFromMapPos,mapID,CreateVector2D(x,y))
+        if not ok or not S.Number(id) or id~=gameID or not safe(v) or not v then return end
+        local good,n,w=pcall(function()return v:GetXY()end)
+        if not good or not S.Number(n) or not S.Number(w) then return end
+        local u,z=f[1]*n+f[2]*w+f[3],f[4]*n+f[5]*w+f[6]
+        if S.Number(u) and S.Number(z) then return u,z end
+    end
+    local x0,y0=sample(0,0); local x1,y1=sample(1,0); local x2,y2=sample(0,1)
+    local x3,y3=sample(1,1); local xm,ym=sample(.5,.5)
+    if not (x0 and x1 and x2 and x3 and xm) then return end
+    local a,b,c,d=x1-x0,x2-x0,y1-y0,y2-y0
+    local det=a*d-b*c
+    if math.abs(det)<.000001 or math.abs(x3-x0-a-b)>.0001 or math.abs(y3-y0-c-d)>.0001 or math.abs(xm-x0-(a+b)/2)>.0001 or math.abs(ym-y0-(c+d)/2)>.0001 then return end
+    -- Floor must overlap the client map; reject unrelated coordinate frames.
+    if math.max(x0,x1,x2,x3)<0 or math.min(x0,x1,x2,x3)>1 or math.max(y0,y1,y2,y3)<0 or math.min(y0,y1,y2,y3)>1 then return end
+    -- Native display supports only unrotated, positive axis-aligned crops.
+    if a>0 and d>0 and math.abs(b)<.0001 and math.abs(c)<.0001 then
+        local l,t,r,z=-x0/a,-y0/d,(1-x0)/a,(1-y0)/d
+        if S.Point(l,t) and S.Point(r,z) then return {l,t,r,z} end
+    end
+    -- For rotated art, only ordinary readable normalized map positions can
+    -- be projected. The native display frame cannot represent this affine.
+    return {affine={a,b,x0,c,d,y0}}
+end
 function S.ResolveFloorPositionMap(gameID,floor)
     if S.ViewBlocked() or not S.Number(gameID) or type(floor)~="table" then return end
     local actual,kind=S.CurrentInstance()
     if actual~=gameID or kind~="party" then return end
     if gameID==3039 and floor.positionMap==2548 and floor.northBounds then return 2548 end
-    if floor.tiles or #floor~=12 or not C_Map then return end
+    if not C_Map then return end
+    if floor.tiles then
+        local floors=S.InstanceMinimapData and S.InstanceMinimapData[gameID]
+        local id=currentMap()
+        -- A source synthetic floor ID is not a client UI map. Single-floor
+        -- identity is safe only in the exact current instance coordinate space.
+        if floors and #floors==1 and floors[1]==floor and S.Number(id) and isDungeonMap(id) then
+            local cal=S.CalibrateWorldFrame(gameID,id,floor)
+            if cal then return id,cal,1 end
+        end
+        return
+    end
+    if #floor~=12 then return end
     local candidates,seen={},{}
     local function add(id,rank)
         if S.Number(id) and id>0 and not seen[id] then candidates[#candidates+1]={id,rank}; seen[id]=true end
@@ -49,6 +105,15 @@ function S.ResolveFloorPositionMap(gameID,floor)
                     if match then return id,{0,0,1,1},rank end
                 end
             end
+            -- Source floor identity + the client's CURRENT dungeon map ID
+            -- is enough when art metadata is absent. Never override conflicting
+            -- non-empty art, and never use a first-tile guess for this fallback.
+            if id==currentMap() and id==floor.positionMap then
+                local tex=call(C_Map.GetMapArtLayerTextures,id,1)
+                if (layers==nil or type(layers)=="table" and #layers==0) and (tex==nil or type(tex)=="table" and #tex==0) then
+                    return id,{0,0,1,1},rank
+                end
+            end
         end
     end
 end
@@ -66,7 +131,9 @@ function S.PositionMapIsCurrent(gameID,mapID)
     if not S.Number(best) then best=C_Minimap and call(C_Minimap.GetUiMapID) end
     if not S.Number(best) or best==mapID then return true end
     for _,floor in ipairs(S.InstanceFloorData and S.InstanceFloorData[gameID] or {}) do
-        if candidateByFirstTile[floor[1]]==best then return false end
+        if floor.positionMap==best or candidateByFirstTile[floor[1]]==best then return false end
     end
+    -- A different known dungeon/micro map cannot establish this floor.
+    if isDungeonMap(best) then return false end
     return true
 end

@@ -50,3 +50,6 @@ The full-size reference supports data-driven numbered boss markers for exact dun
 
 ## Unreleased — Forever-only boss expansion
 198 additional approximate boss locations on 56 supported floors across 24 instance IDs. Data is floor-specific and validated against Forever encounter metadata and identical existing reference art. No guessed missing floors; see DUNGEON-BOSS-DATA.md. Native Blizzard map pins remain untouched.
+
+## Unreleased — global player marker calibration
+45 legacy reference floors now carry exact source-verified public UI map identities. When current dungeon map identity matches, absent client art metadata no longer prevents calibration; conflicting art still fails closed. 15 new-dungeon reference floors carry exact matching static source affine coefficients. Single-floor maps may use public static map-corner conversion only when the world ID equals the actual instance, the current map is dungeon/micro and the corner transform validates. Rotated maps cannot use a native display-only arrow and require readable normalized coordinates; stacked floors need exact floor identity. Krol’dok’s working calibration is unchanged. No promise that Forever exposes sufficient data in every dungeon. Generic /sm player diagnostics report each candidate floor; no command required to activate tracking.
