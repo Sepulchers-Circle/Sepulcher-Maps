@@ -163,6 +163,7 @@ local function estimateWidget()
     local w=widget()
     function w:SetColorTexture(...)self.rgba={...}end
     function w:SetVertexColor(...)self.tint={...}end
+    function w:SetRotation(v)self.rotation=v end
     function w:SetTextColor(...)self.textColor={...}end
     function w:SetShadowColor()end
     function w:SetShadowOffset()end
@@ -190,10 +191,22 @@ S.StartFloorMarkers(estimatePaper,status,3039,floor,"Reference")
 local ep=assert(estimatePin)
 assert(ep.shown and ep.estimated and ep.level==9 and ep.estimateText.text=="YOU")
 assert(ep.estimateCore.shown and not ep.icon.shown)
-assert(ep.estimateCore.asset=="Interface\\AddOns\\SepulcherMaps\\EstimateArrow.tga" and ep.estimateCore.tint[1]==.2)
+assert(ep.estimateCore.asset=="Interface\\AddOns\\SepulcherMaps\\EstimateArrow.tga" and ep.estimateCore.tint[1]==1)
 local asset=assert(io.open("SepulcherMaps/EstimateArrow.tga","rb"));local raw=asset:read("*a");asset:close()
 assert(#raw==18+32*32*4 and raw:byte(3)==2 and raw:byte(13)==32 and raw:byte(15)==32 and raw:byte(17)==32 and raw:byte(18)==40)
 assert(raw:byte(22)==0 and raw:byte(18+(16*32+16)*4+4)==255)
+local heldAsset=assert(io.open("SepulcherMaps/EstimateArrowHeld.tga","rb"));local heldRaw=heldAsset:read("*a");heldAsset:close()
+assert(#heldRaw==#raw and heldRaw~=raw)
+local square={estimateBounds={0,0,100,100}}
+assert(math.abs(S.EstimateFacingRotation(square,0,100,100))<.001)
+assert(math.abs(S.EstimateFacingRotation(square,math.pi/2,100,100)-math.pi/2)<.001)
+assert(math.abs(S.EstimateFacingRotation({worldFrame={0,-.01,1,.01,0,0}},0,100,100))>3)
+assert(not S.EstimateFacingRotation(square,secret,100,100))
+assert(not S.EstimateFacingRotation(square,nil,100,100))
+GetPlayerFacing=function()return nil end;tick.fn();assert(not ep.heading and ep.estimateCore.rotation==0)
+GetPlayerFacing=function()return math.pi/2 end;tick.fn();assert(ep.heading and math.abs(ep.estimateCore.rotation-math.pi/2)<.001)
+GetPlayerFacing=function()return secret end;tick.fn();assert(not ep.heading and ep.estimateCore.rotation==0)
+GetPlayerFacing=function()return 1 end
 assert(ep.point[4]==210 and ep.point[5]==-240)
 assert(status.text:find("35.0, 60.0",1,true))
 S.EstimateDungeonPosition=function()return .4,.65,.5 end
@@ -211,9 +224,9 @@ tick.fn();assert(ep.point[4]==480 and ep.point[5]==-320 and not ep.scripts.OnUpd
 S.EstimateDungeonPosition=function()return .81,.8,.5 end
 tick.fn();assert(ep.scripts.OnUpdate)
 S.EstimateDungeonPosition=function()return .81,.8,.5,true end
-tick.fn();assert(ep.shown and ep.held and ep.estimateText.text=="LAST" and ep.estimateCore.tint[1]==.55 and status.text:find("tracking paused",1,true) and not ep.scripts.OnUpdate and math.abs(ep.point[4]-486)<.001)
+tick.fn();assert(ep.shown and ep.held and ep.estimateText.text=="LAST" and ep.estimateCore.asset=="Interface\\AddOns\\SepulcherMaps\\EstimateArrowHeld.tga" and not ep.heading and status.text:find("tracking paused",1,true) and not ep.scripts.OnUpdate and math.abs(ep.point[4]-486)<.001)
 S.EstimateDungeonPosition=function()return .4,.65,.5,false end
-tick.fn();assert(ep.shown and not ep.held and ep.estimateText.text=="YOU" and ep.estimateCore.tint[1]==.2)
+tick.fn();assert(ep.shown and not ep.held and ep.estimateText.text=="YOU" and ep.estimateCore.asset=="Interface\\AddOns\\SepulcherMaps\\EstimateArrow.tga")
 S.ResolveFloorPositionMap=function()return 2548,{0,0,1,1},4,false end
 S.EstimateDungeonPosition=function()end
 player=p;tick.fn()

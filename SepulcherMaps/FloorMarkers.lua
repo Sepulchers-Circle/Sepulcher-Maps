@@ -73,7 +73,7 @@ end
 local function hide(pin)
     stopMotion(pin)
     if GameTooltip and GameTooltip:IsOwned(pin) then GameTooltip:Hide() end
-    pin:Hide(); pin.unit=nil; pin.estimated=nil; pin.held=nil
+    pin:Hide(); pin.unit=nil; pin.estimated=nil; pin.held=nil; pin.heading=nil
 end
 local function hideNative()
     if nativePin then nativePin:Hide() end
@@ -158,7 +158,7 @@ local function acquire(c,unit)
     pin:SetScript("OnEnter",function(self)
         if S.ViewBlocked() or not self.unit then return end
         if self.estimated then
-            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Approximate position"); GameTooltip:AddLine(self.held and "Last known position; updates paused" or "Experimental navigation estimate",.9,.8,.5); GameTooltip:AddLine("Arrow is a position symbol, not facing.",.8,.8,.8); GameTooltip:Show(); return
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Approximate position"); GameTooltip:AddLine(self.held and "Last known position; updates paused" or "Experimental navigation estimate",.9,.8,.5); GameTooltip:AddLine(self.heading and "Heading: readable character facing." or "Facing unavailable; arrow indicates position only.",.8,.8,.8); GameTooltip:Show(); return
         end
         local name=call(UnitName,self.unit)
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
@@ -250,6 +250,25 @@ local function animateEstimate(pin,c,x,y,held,wasHeld)
     end
     drawEstimate(pin,c,state.x,state.y)
 end
+-- Public facing is north=0, counterclockwise; texture rotation uses the
+-- same convention. Project the world direction through the floor geometry.
+-- Never substitute movement direction, minimap texture state or secret data.
+function S.EstimateFacingRotation(floor,facing,w,h)
+    if type(floor)~="table" or not S.Number(facing) or facing<0 or facing>2*math.pi or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return end
+    local n,west=math.cos(facing),math.sin(facing)
+    local f,b=floor.worldFrame,floor.estimateBounds or floor.northBounds
+    local dx,dy
+    if type(f)=="table" and #f==6 then
+        for i=1,6 do if not S.Number(f[i]) then return end end
+        dx,dy=(f[1]*n+f[2]*west)*w,(f[4]*n+f[5]*west)*h
+    elseif type(b)=="table" and #b==4 then
+        for i=1,4 do if not S.Number(b[i]) then return end end
+        if b[3]<=b[1] or b[4]<=b[2] then return end
+        dx,dy=-west*w/(b[4]-b[2]),-n*h/(b[3]-b[1])
+    end
+    if not S.Number(dx) or not S.Number(dy) or dx*dx+dy*dy<1e-18 then return end
+    return math.atan2(-dx,-dy)
+end
 local function estimated(c)
     if not S.EstimateDungeonPosition then return false end
     local x,y,_,held=S.EstimateDungeonPosition(c.gameID,c.floor)
@@ -263,8 +282,8 @@ local function estimated(c)
     pin.unit="player";pin.estimated=true;pin.held=held==true
     pin:SetFrameLevel(c.paper:GetFrameLevel()+8)
     animateEstimate(pin,c,x,y,held,wasHeld)
-    -- Bundled, outlined arrow marker; no dependency on client texture paths.
-    -- Fixed upright as a position symbol, not a claim about player heading.
+    -- Original gold-edged, blue inset arrow with a separate muted held asset.
+    -- The public heading is optional and independent of position samples.
     if not pin.estimateCore then
         local core=pin:CreateTexture(nil,"OVERLAY")
         core:SetSize(26,26);core:SetPoint("CENTER",pin,"CENTER",0,0)
@@ -275,13 +294,24 @@ local function estimated(c)
         text:SetShadowColor(0,0,0,1);text:SetShadowOffset(1,-1)
         pin.estimateCore,pin.estimateText=core,text
     end
+    local heading
+    if not held and not S.Blocked() then
+        heading=S.EstimateFacingRotation(c.floor,call(GetPlayerFacing),w,h)
+    end
+    local core=pin.estimateCore
+    if core.SetRotation then
+        local ok=pcall(core.SetRotation,core,heading or 0)
+        if not ok then heading=nil end
+    else heading=nil end
+    pin.heading=heading~=nil
     if held then
-        pin.estimateCore:SetVertexColor(.55,.62,.66,1)
+        core:SetTexture("Interface\\AddOns\\SepulcherMaps\\EstimateArrowHeld.tga")
         pin.estimateText:SetText("LAST");pin.estimateText:SetTextColor(.75,.8,.85)
     else
-        pin.estimateCore:SetVertexColor(.2,.95,1,1)
-        pin.estimateText:SetText("YOU");pin.estimateText:SetTextColor(.3,1,1)
+        core:SetTexture("Interface\\AddOns\\SepulcherMaps\\EstimateArrow.tga")
+        pin.estimateText:SetText("YOU");pin.estimateText:SetTextColor(.65,.89,1)
     end
+    core:SetVertexColor(1,1,1,1)
     pin.icon:Hide();pin.estimateCore:Show();pin.estimateText:Show()
     pin:Show()
     label(c,((held and "last known (tracking paused)" or "approximate position").." (%.1f, %.1f)"):format(x*100,y*100))
