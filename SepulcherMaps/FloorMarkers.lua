@@ -119,7 +119,7 @@ local function label(c,s)
     if c.last~=text then c.status:SetText(text); c.last=text end
 end
 local function eligible(c)
-    if not c or S.Blocked() or not S.db or not S.db.floorMarkers or not S.map or not S.map:IsShown() or not S.InstanceFloorVisible() then return false end
+    if not c or S.ViewBlocked() or not S.db or not S.db.floorMarkers or not S.map or not S.map:IsShown() or not S.InstanceFloorVisible() then return false end
     local id,kind=S.CurrentInstance()
     return id==c.gameID and kind=="party"
 end
@@ -138,7 +138,7 @@ local function acquire(c,unit)
     tex:SetTexture("Interface\\Minimap\\UI-Minimap-Party")
     pin.icon=tex
     pin:SetScript("OnEnter",function(self)
-        if S.Blocked() or not self.unit then return end
+        if S.ViewBlocked() or not self.unit then return end
         local name=call(UnitName,self.unit)
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
         GameTooltip:SetText(type(name)=="string" and name or (self.unit=="player" and "You" or "Party member"))
@@ -253,7 +253,7 @@ end
 -- Explicit one-shot diagnostic, no location logging, no proxy coordinates.
 -- Report readable position availability separately from map calibration.
 function S.PlayerMarkerDiagnostic()
-    if S.Blocked() then return "Unavailable during combat or Edit Mode." end
+    if S.ViewBlocked() then return "Unavailable during Edit Mode." end
     local id,kind=S.CurrentInstance()
     local mini=C_Minimap and call(C_Minimap.GetUiMapID)
     local best=C_Map and call(C_Map.GetBestMapForUnit,"player")

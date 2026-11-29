@@ -1,5 +1,6 @@
 local S={}
 function S.Number(x)return type(x)=="number" and x==x and x<math.huge and x>-math.huge end
+S.ViewBlocked=function()return S.Blocked() end
 S.Blocked=function()return false end
 local current=70
 S.CurrentInstance=function()return current,"party" end

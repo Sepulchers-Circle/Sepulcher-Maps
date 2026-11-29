@@ -14,3 +14,6 @@ Direct world-coordinate conversion may return an ancestor or no position for a z
 
 ## Alpha 18 — marker sizing and transport factions
 Small/Medium/Large max glyph sizes 23/29/35, rings 29/36/44 and cluster spacing 32/40/49. Saved selection defaults to Medium; changes apply immediately without changing map positions. Transport markers use blue Alliance, red Horde or original gold for neutral routes; mixed clusters stay gold. Native glyph artwork and Blizzard pins remain unchanged. Faction is an intended-access hint, not a restriction. In-game verification pending.
+
+## Unreleased — combat presentation
+Static custom markers and permitted dungeon entrance actions remain visible in combat. Native map mutation and new native pin hooks are deferred. Waypoint locations remain visible; walking route providers pause until combat ends. Edit Mode still suspends custom presentation.

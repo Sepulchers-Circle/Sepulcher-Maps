@@ -73,7 +73,10 @@ assert(not resize.scripts.OnUpdate and S.db.size.w==900 and S.db.size.h==550)
 map.maximized=true;S.Apply();assert(not resize.shown)
 resize.scripts.OnMouseDown(resize,"LeftButton");assert(not resize.scripts.OnUpdate)
 map.maximized=false;owned=true;S.Apply();assert(not resize.shown)
-owned=false;blocked=true;S.Apply();assert(not resize.shown)
+owned=false;blocked=true
+local hidden=0;S.HideInstanceFloor=function()hidden=hidden+1 end
+S.db.instanceFloors=true;S.Apply();assert(not resize.shown and hidden==0)
+S.db.instanceFloors=false;S.Apply();assert(hidden==1)
 blocked=false;S.Apply();assert(resize.shown)
 S.db.movable=false;S.Apply();assert(not resize.shown)
 print("Window resize bounds, frame strata, real drag lifecycle and ownership guards passed")

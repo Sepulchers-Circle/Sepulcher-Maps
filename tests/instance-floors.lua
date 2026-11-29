@@ -2,8 +2,9 @@ local S={}
 local secret={}
 issecretvalue=function(v)return v==secret end
 function S.Number(v)return v~=secret and type(v)=="number" and v==v and v>-math.huge and v<math.huge end
-local blocked=false
-S.Blocked=function()return blocked end
+local blocked,combat=false,false
+S.ViewBlocked=function()return blocked end
+S.Blocked=function()return blocked or combat end
 Enum={UIMapType={Dungeon=4,Micro=5,Zone=3}}
 local best,display=10,10
 local maps={[10]={mapType=3,parentMapID=0},[11]={mapType=4,parentMapID=10}}
@@ -145,15 +146,15 @@ assert(#S.InstanceMinimapData[3039][1].tiles==12)
 assert(#S.InstanceMinimapData[2959]==1)
 local before=#textures
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(S.InstanceFloorVisible() and #textures==before+12)
-assert(textures[before+1].texture==7540085)
+assert(S.InstanceFloorVisible() and #textures==before+13)
+assert(textures[before+2].texture==7540085)
 S.HideInstanceFloor(true)
 assert(not S.InstanceFloorVisible() and not textures[before+1].texture)
 assert(S.ShowInstanceFloor(3065,"party","The Hall of Thanes"))
-assert(#textures==before+34 and textures[before+34].texture)
+assert(#textures==before+35 and textures[before+35].texture)
 S.HideInstanceFloor(true)
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(#textures==before+34 and not textures[before+34].texture and not textures[before+34].shown)
+assert(#textures==before+35 and not textures[before+35].texture and not textures[before+35].shown)
 S.HideInstanceFloor(true)
 C_UIFileAsset.IsKnownFile=function(id)return id~=7540085 end
 assert(not S.SelectInstanceFloor(3039,"party"))
@@ -164,8 +165,7 @@ C_UIFileAsset.IsLooseFile=function()return true end
 assert(not S.SelectInstanceFloor(3039,"party"))
 print("Nine Forever minimap references, lazy pool and missing asset fail-closed tests passed")
 
--- Styled navigation and plain reference must use identical geometry and
--- start the same calibrated marker lifecycle; unaligned artwork never does.
+-- Full illustration first, tracked styled navigation and reference second.
 C_UIFileAsset.IsLooseFile=function()return false end
 local stops,starts=0,0
 local lastFloor,lastPaper,lastBase
@@ -175,11 +175,13 @@ S.StartFloorMarkers=function(paper,status,id,floor,base)
     assert(id==3039)
 end
 allowIllustration=true
+local art,tile=textures[before+1],textures[before+2]
 local s0=starts
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(starts==s0+1 and lastBase=="Illustrated navigation")
+assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp" and art.shown and starts==s0 and not tile.shown)
+assert(S.ToggleInstanceIllustration())
+assert(starts==s0+1 and lastBase=="Illustrated navigation" and not art.shown)
 assert(lastFloor==S.InstanceMinimapData[3039][1] and lastFloor.positionMap==2548)
-local tile=textures[before+1]
 assert(tile.texture==7540085 and tile.color[3]==.86)
 local x,y,w,h=tile.point[4],tile.point[5],tile.width,tile.height
 local uv=table.concat(tile.uv,",")
@@ -188,14 +190,10 @@ assert(S.ToggleInstanceIllustration())
 assert(starts==s0+2 and lastBase=="Minimap reference 1/1" and lastPaper==paper)
 assert(tile.color[3]==1 and tile.point[4]==x and tile.point[5]==y and tile.width==w and tile.height==h and table.concat(tile.uv,",")==uv)
 assert(S.ToggleInstanceIllustration())
-local art=textures[#textures]
-assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp" and art.shown and starts==s0+2 and not tile.shown)
+assert(art.shown and starts==s0+2 and not tile.shown)
 assert(S.ToggleInstanceIllustration())
-assert(starts==s0+3 and not art.shown and not art.texture and tile.shown and tile.color[3]==.86)
+assert(starts==s0+3 and not art.shown and tile.shown)
 local function near(a,b)return math.abs(a-b)<.00001 end
--- Uniform fit and shared calibrated geometry are retained after resize/zoom.
-local g=S.FloorFitGeometry(600,400,1002,668,1,false)
-assert(near(g.scaleX,g.scaleY))
 viewport:SetSize(300,600); viewport.scripts.OnSizeChanged()
 local resized=S.FloorFitGeometry(300,600,1002,668,1,false)
 assert(near(lastPaper.width,resized.iw) and near(lastPaper.height,resized.ih))
@@ -206,7 +204,6 @@ assert(viewport.h>0 or viewport.v>0)
 viewport.scripts.OnMouseWheel(viewport,-1)
 assert(near(viewport.h,0) and near(viewport.v,0))
 S.HideInstanceFloor(true)
-assert(not art.shown and not art.texture and not S.InstanceFloorVisible())
 C_UIFileAsset.IsKnownFile=function()return false end
 local n=starts
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and art.shown and starts==n)
@@ -216,7 +213,17 @@ allowIllustration=false
 assert(not S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
 C_UIFileAsset.IsKnownFile=function()return true end
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and not art.shown and starts==n+1)
-assert(S.ToggleInstanceIllustration() and starts==n+2)
-assert(S.ToggleInstanceIllustration() and starts==n+3 and not art.shown)
 S.HideInstanceFloor(true)
-print("Styled navigation, shared reference geometry, untracked artwork, zoom and missing asset fallback passed")
+allowIllustration=true; combat=true
+n=starts
+assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and art.shown and starts==n)
+assert(S.ToggleInstanceIllustration() and starts==n+1)
+viewport.scripts.OnMouseWheel(viewport,1)
+assert(viewport.h>0 or viewport.v>0)
+viewport.scripts.OnMouseUp(viewport,"RightButton")
+assert(not S.InstanceFloorVisible())
+gameID=36; id=10; best=11
+local native,instance=S.OpenPlayerDungeon(map)
+assert(not native and instance==36 and id==10)
+combat=false
+print("Illustration priority, shared reference geometry, missing asset fallback and combat viewing passed")

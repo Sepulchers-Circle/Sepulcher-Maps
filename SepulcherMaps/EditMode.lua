@@ -11,7 +11,9 @@ function S.EditActive()
     end
     return false
 end
-function S.Blocked() return S.Combat() or S.EditActive() end
+-- Addon-owned presentation is distinct from native window mutations.
+function S.ViewBlocked() return S.EditActive() end
+function S.Blocked() return S.Combat() or S.ViewBlocked() end
 function S.NativeOwnsWindow(map)
     local m=EditModeManagerFrame
     if not m or not map then return false end

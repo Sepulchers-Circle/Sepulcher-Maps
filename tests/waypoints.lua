@@ -38,7 +38,8 @@ function m:GetCanvas()return canvas end
 function m:GetCanvasScale()return self.zoom end
 function m:AddCanvasClickHandler(fn)handler=fn end
 S.map=m;S.toolbar=widget();S.settingsButton=widget();S.Button=function()return widget()end
-S.db={waypoints=true};S.Blocked=function()return blocked end;S.InstanceFloorVisible=function()return overlay end
+S.db={waypoints=true};S.ViewBlocked=function()return S.Blocked() end
+S.Blocked=function()return blocked end;S.InstanceFloorVisible=function()return overlay end
 local px,py=.1,.2
 S.Player=function(id)assert(id==42);return px,py end
 C_Map={GetMapWorldSize=function()return 1000,1000 end}
@@ -64,5 +65,8 @@ px=nil;ticker.fn();assert(shown()==0 and pin.shown)
 px=.4;overlay=true;S.RefreshWaypoint();assert(shown()==0 and not pin.shown and ticker.cancelled)
 overlay=false;S.RefreshWaypoint();assert(shown()==2 and not ticker.cancelled)
 blocked=true;ticker.fn();assert(ticker.cancelled and shown()==0 and not pin.shown)
+blocked=false; S.ViewBlocked=function()return false end; S.RefreshWaypoint()
+blocked=true; ticker.fn(); assert(ticker.cancelled and shown()==0 and pin.shown)
+S.ViewBlocked=function()return S.Blocked() end
 blocked=false;S.RefreshWaypoint();pin.scripts.OnClick();assert(not S.db.waypoint and shown()==0 and ticker.cancelled)
 print('Waypoint anchor, zoom, walking route, no straight fallback, arrival, missing data, overlay, combat and removal passed')

@@ -122,7 +122,7 @@ function S.Apply()
     if not S.map then return end
     if S.EditActive() then S.SuspendMap(); return end
     local m=S.map
-    if S.HideInstanceFloor and (S.Blocked() or not S.db.instanceFloors) then S.HideInstanceFloor(true) end
+    if S.HideInstanceFloor and not S.db.instanceFloors then S.HideInstanceFloor(true) end
     S.mapOpen=m:IsShown()
     if S.toolbar then S.toolbar:Show() end
     local zoom=S.baseZoom

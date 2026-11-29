@@ -33,6 +33,7 @@ S.toolbar={CreateFontString=function()return label end}
 S.map={GetMapID=function()return 1 end,IsShown=function()return visible end,GetCanvasContainer=function()return {GetWidth=function()return width end} end,HookScript=function(_,k,v)hooks[k]=v end,OnMapChanged=function()end,OnCanvasSizeChanged=function()end}
 hooksecurefunc=function(_,k,v)hooks[k]=v end
 S.db={zoneLevels=true}
+S.ViewBlocked=function()return S.Blocked() end
 S.Blocked=function()return blocked end
 S.InitZoneLevels()
 S.RefreshZoneLevels(); assert(label.shown and label.text=="Levels 10–20")

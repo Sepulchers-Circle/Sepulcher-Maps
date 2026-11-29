@@ -29,7 +29,7 @@ function S.DungeonParentZone(id)
 end
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
 function S.CurrentInstance()
-    if S.Blocked() or not IsInInstance or not GetInstanceInfo then return end
+    if S.ViewBlocked() or not IsInInstance or not GetInstanceInfo then return end
     local ok,inside,kind=pcall(IsInInstance)
     if not ok or not safe(inside) or not safe(kind) or inside~=true or (kind~="party" and kind~="raid") then return end
     local success,name,instanceKind,_,_,_,_,_,gameID=pcall(GetInstanceInfo)
@@ -55,12 +55,12 @@ function S.FindNativeDungeon(gameID)
 end
 local clickedReturn,clickedMap
 function S.OpenDungeonFromEntrance(gameID,raid,name)
-    if S.Blocked() or not S.map or not S.map:IsShown() or not S.Number(gameID) then return false end
+    if S.ViewBlocked() or not S.map or not S.map:IsShown() or not S.Number(gameID) then return false end
     if S.db and S.db.instanceFloors and S.HasInstanceIllustration and S.HasInstanceIllustration(gameID,raid and "raid" or "party") and S.ShowInstanceFloor(gameID,"party",name) then
         S.Apply(); return true
     end
     local id=S.FindNativeDungeon(gameID)
-    if id then
+    if id and not S.Blocked() then
         local previous=S.map:GetMapID()
         local ok=pcall(S.map.SetMapID,S.map,id)
         local shown=S.map:GetMapID()
@@ -86,6 +86,7 @@ function S.OpenPlayerDungeon(map)
         local current=map:GetMapID()
         if not safe(current) then return false end
         if current~=id then
+            if S.Blocked() then return false end -- no native map mutation during lockdown
             local ok=pcall(map.SetMapID,map,id)
             if not ok then return false end
         end

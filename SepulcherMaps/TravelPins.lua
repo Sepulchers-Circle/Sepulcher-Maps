@@ -192,9 +192,9 @@ local function nativeEntrance(map,entries)
     if not S.Number(j) or j<=0 then return false end
     for pin in map:EnumeratePinsByTemplate("DungeonEntrancePinTemplate") do
         if pin:IsShown() and S.Number(pin.journalInstanceID) and pin.journalInstanceID==j and type(pin.OnMouseClickAction)=="function" then
-            if not nativeHooks[pin] then
+            if not nativeHooks[pin] and not S.Blocked() then
                 local ok=pcall(hooksecurefunc,pin,"OnMouseClickAction",function(self,button)
-                    if button~="LeftButton" or S.Blocked() or not S.db.entrancePins or not S.map:IsShown() or not self:IsShown() then return end
+                    if button~="LeftButton" or S.ViewBlocked() or not S.db.entrancePins or not S.map:IsShown() or not self:IsShown() then return end
                     -- Native pins are pooled: resolve their current journal
                     -- identity instead of capturing the initial dungeon.
                     local gameID,name,raid=S.DungeonFromJournal(self.journalInstanceID)
@@ -205,7 +205,7 @@ local function nativeEntrance(map,entries)
                 end)
                 if ok then nativeHooks[pin]=true end
             end
-            if nativeHooks[pin] then return true end
+            if nativeHooks[pin] or S.Blocked() then return true end
         end
     end
     return false
@@ -220,11 +220,11 @@ function S.TravelDungeonChoices(group)
     return result
 end
 function S.OpenTravelGroup(group,owner)
-    if S.Blocked() or not S.db.entrancePins or not S.map:IsShown() or S.InstanceFloorVisible() then return end
+    if S.ViewBlocked() or not S.db.entrancePins or not S.map:IsShown() or S.InstanceFloorVisible() then return end
     local list=S.TravelDungeonChoices(group)
     if #list==0 then return end
     local function open(d)
-        if not S.Blocked() and S.db.entrancePins and S.map:IsShown() and not S.InstanceFloorVisible() then
+        if not S.ViewBlocked() and S.db.entrancePins and S.map:IsShown() and not S.InstanceFloorVisible() then
             S.OpenDungeonFromEntrance(d[1],d[3],d[2])
         end
     end
@@ -245,13 +245,13 @@ function S.OpenTravelGroup(group,owner)
             for _,city in ipairs(cities) do
                 local choice=city
                 root:CreateButton(choice[2].." — map",function()
-                    if not S.Blocked() and S.map:IsShown() and not S.InstanceFloorVisible() and S.map:GetMapID()==origin then S.map:SetMapID(choice[1]) end
+                    if not S.Blocked() and S.map:IsShown() and not S.InstanceFloorVisible() and S.Number(origin) and S.Number(S.map:GetMapID()) and S.map:GetMapID()==origin then S.map:SetMapID(choice[1]) end
                 end)
             end
             for _,d in ipairs(list) do
                 local choice=d
                 root:CreateButton(d[2],function()
-                    if S.map:GetMapID()==origin then open(choice) end
+                    if S.Number(origin) and S.Number(S.map:GetMapID()) and S.map:GetMapID()==origin then open(choice) end
                 end)
             end
         end)
@@ -398,7 +398,7 @@ local function acquire(index)
     local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER",pin,"CENTER"); tex:SetSize(presets.medium.icon,presets.medium.icon); pin.icon=tex
     local letter=pin:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); letter:SetPoint("CENTER"); pin.letter=letter
     pin:SetScript("OnEnter",function(self)
-        if S.Blocked() or not self.group then return end
+        if S.ViewBlocked() or not self.group then return end
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
         for i,r in ipairs(self.group.items) do
             if i>1 then GameTooltip:AddLine(" ") end
@@ -414,7 +414,7 @@ local function acquire(index)
 end
 local function paint()
     local m=S.map
-    if not m or not m:IsShown() or S.Blocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) then S.HideTravelPins(); return end
+    if not m or not m:IsShown() or S.ViewBlocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) then S.HideTravelPins(); return end
     local canvas=m:GetCanvas(); local z=m:GetCanvasScale()
     local w,h=canvas:GetSize()
     if not S.Number(z) or z<=0 or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then S.HideTravelPins(); return end
@@ -471,7 +471,7 @@ local function paint()
     for i=#groups+1,#pins do hide(pins[i]) end
 end
 function S.RefreshTravelPins(force)
-    if not S.map or not S.db or not S.map:IsShown() or S.Blocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) or (not S.db.transportPins and not S.db.entrancePins and not S.db.flightPins) then S.HideTravelPins(); return end
+    if not S.map or not S.db or not S.map:IsShown() or S.ViewBlocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) or (not S.db.transportPins and not S.db.entrancePins and not S.db.flightPins) then S.HideTravelPins(); return end
     local id=S.map:GetMapID()
     if not S.Number(id) then S.HideTravelPins(); return end
     local settings=tostring(S.db.transportPins)..tostring(S.db.entrancePins)..tostring(S.db.flightPins)

@@ -50,6 +50,7 @@ assert(newCount==9)
 local choices=S.TravelDungeonChoices({items={{dungeons={{36,"Deadmines",false}}},{dungeons={{36,"Deadmines",false},{189,"Scarlet Monastery",false}}},{kind="boat"}}})
 assert(#choices==2)
 S.db={entrancePins=true}; S.map={IsShown=function()return true end,GetMapID=function()return 1415 end}
+S.ViewBlocked=function()return S.Blocked() end
 S.Blocked=function()return false end; S.InstanceFloorVisible=function()return false end
 local opened
 S.OpenDungeonFromEntrance=function(id,raid,name)opened=id end

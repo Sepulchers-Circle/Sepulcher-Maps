@@ -42,6 +42,7 @@ local function widget()
 end
 CreateFrame=function()local w=widget();frames[#frames+1]=w;return w end
 local blocked,visible,inside=false,true,3039
+S.ViewBlocked=function()return S.Blocked() end
 S.Blocked=function()return blocked end
 S.db={floorMarkers=true,floorPartyMarkers=true}
 S.map={IsShown=function()return visible end}
@@ -78,7 +79,7 @@ player=nil
 report=S.PlayerMarkerDiagnostic()
 assert(report:find("Riverglades player position: unavailable",1,true))
 blocked=true
-assert(S.PlayerMarkerDiagnostic()=="Unavailable during combat or Edit Mode.")
+assert(S.PlayerMarkerDiagnostic()=="Unavailable during Edit Mode.")
 print("Independent party toggle, player-only query count and public API diagnostics passed")
 
 
@@ -111,5 +112,7 @@ C_Map.GetMapDisplayInfo=function()return false end
 tick.fn();assert(native.shown)
 player=p;tick.fn();assert(not native.shown and frames[1].shown)
 assert(frames[1].texture.asset=="Interface\\WorldMap\\WorldMapArrow")
+S.Blocked=function()return true end; S.ViewBlocked=function()return false end
+player=nil; S.RefreshFloorMarkers(); assert(native.shown and not tick.cancelled)
 S.StopFloorMarkers();assert(not native.shown and tick.cancelled)
 print("Native renderer fallback, readable position preference, static crop geometry, display policy and cleanup passed")

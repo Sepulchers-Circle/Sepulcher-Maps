@@ -17,7 +17,7 @@ local candidateByFirstTile={
     [449520]=236,[449532]=237,[449544]=238,[449556]=239,[449568]=240,
 }
 function S.ResolveFloorPositionMap(gameID,floor)
-    if S.Blocked() or not S.Number(gameID) or type(floor)~="table" then return end
+    if S.ViewBlocked() or not S.Number(gameID) or type(floor)~="table" then return end
     local actual,kind=S.CurrentInstance()
     if actual~=gameID or kind~="party" then return end
     if gameID==3039 and floor.positionMap==2548 and floor.northBounds then return 2548 end

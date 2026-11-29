@@ -78,7 +78,7 @@ function S.HideInstanceFloor(silent)
     for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
     floorList,floorIndex,mapName,instanceID=nil,nil,nil,nil
     geometry,fitScale,zoom=nil,nil,nil
-    if was and not silent and S.map:IsShown() and not S.Blocked() then S.Apply() end
+    if was and not silent and S.map:IsShown() and not S.ViewBlocked() then S.Apply() end
 end
 -- Illustrated maps fill the canvas on both axes, like native zone art.
 -- Keep the calibrated reference's original aspect ratio for navigation.
@@ -103,7 +103,7 @@ local function scrollTo(x,y)
     viewport:SetVerticalScroll(clamp(y,0,geometry.maxY))
 end
 local function layout(reset)
-    if not S.InstanceFloorVisible() or S.Blocked() then return end
+    if not S.InstanceFloorVisible() or S.ViewBlocked() then return end
     local w,h=viewport:GetSize()
     if reset then zoom=1 end
     local aw,ah=W,H
@@ -158,20 +158,21 @@ local function showIllustration(index)
     illustrated,styled=true,false; floorIndex=index
     if styleBorder then styleBorder:Hide() end
     title:SetText(mapName)
-    illustrationButton:SetText("Illustration"); illustrationButton:Show()
+    illustrationButton:SetText("Navigation"); illustrationButton:Show()
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
-    status:SetText("Artwork only · no positional alignment")
+    status:SetText("Illustration · Navigation for live markers")
     illustration:Show(); showPanel(); layout(true)
     return true
 end
 showFloor=function(index,mode)
-    if S.Blocked() or not floorList or not floorList[index] then return false end
+    if S.ViewBlocked() or not floorList or not floorList[index] then return false end
     local canStyle=instanceID==3039 and index==1
+    -- Opening a floor always prefers its available full illustration.
+    if not mode and canStyle and showIllustration(index) then return true end
     mode=mode or (canStyle and "styled" or "reference")
     if mode=="artwork" then return canStyle and showIllustration(index) or false end
     if not S.NativeFloorAvailable(floorList[index]) then
-        if mode=="styled" and not S.InstanceFloorVisible() and canStyle then return showIllustration(index) end
         if status and not S.InstanceFloorVisible() then status:SetText("This floor's artwork is unavailable in this client.") end
         return false
     end
@@ -205,7 +206,7 @@ showFloor=function(index,mode)
     floorIndex=index
     title:SetText(styled and (mapName.."  ·  N ↑") or mapName)
     if illustrationButton then
-        illustrationButton:SetText(styled and "Reference" or "Artwork")
+        illustrationButton:SetText(styled and "Reference" or "Illustration")
         if instanceID==3039 then illustrationButton:Show() else illustrationButton:Hide() end
     end
     if S.StopFloorMarkers then S.StopFloorMarkers() end
@@ -220,17 +221,17 @@ end
 -- Styled navigation uses the exact native tile layout. The original
 -- painting remains a separate, explicitly untracked artwork view.
 function S.ToggleInstanceIllustration()
-    if S.Blocked() or not S.InstanceFloorVisible() or instanceID~=3039 or not floorIndex then return false end
+    if S.ViewBlocked() or not S.InstanceFloorVisible() or instanceID~=3039 or not floorIndex then return false end
     if illustrated then return showFloor(floorIndex,"styled") end
     if styled then return showFloor(floorIndex,"reference") end
     if showFloor(floorIndex,"artwork") then return true end
     return showFloor(floorIndex,"styled")
 end
 function S.ShowInstanceFloor(gameID,kind,name)
-    if S.Blocked() or not S.map:IsShown() or not S.db.instanceFloors then return false end
+    if S.ViewBlocked() or not S.map:IsShown() or not S.db.instanceFloors then return false end
     local floors
     if S.HasInstanceIllustration(gameID,kind) then
-        -- Prefer exact native tiles; the untracked artwork is a last-resort fallback.
+        -- Prefer full illustration; native geometry remains the tracking fallback.
         floors=S.InstanceMinimapData and S.InstanceMinimapData[gameID]
     else floors=S.SelectInstanceFloor(gameID,kind) end
     if not floors then return false end
@@ -291,7 +292,7 @@ function S.InitInstanceFloors()
     title:SetJustifyH("LEFT")
     if title.SetShadowOffset then title:SetShadowOffset(1,-1) end
     close=S.Button(controls,"Zone map",78); close:SetPoint("TOPRIGHT",-66,-6)
-    close:SetScript("OnClick",function() if not S.Blocked() then S.HideInstanceFloor() end end)
+    close:SetScript("OnClick",function() if not S.ViewBlocked() then S.HideInstanceFloor() end end)
     illustrationButton=S.Button(controls,"Illustration",82)
     illustrationButton:SetPoint("RIGHT",close,"LEFT",-3,0)
     illustrationButton:SetScript("OnClick",S.ToggleInstanceIllustration); illustrationButton:Hide()
@@ -304,7 +305,7 @@ function S.InitInstanceFloors()
     status:SetJustifyH("CENTER"); status:SetWordWrap(false)
     if status.SetShadowOffset then status:SetShadowOffset(1,-1) end
     viewport:SetScript("OnMouseWheel",function(self,delta)
-        if S.Blocked() or not fitScale or not S.db.smoothZoom or not S.Number(delta) then return end
+        if S.ViewBlocked() or not fitScale or not S.db.smoothZoom or not S.Number(delta) then return end
         local old=zoom or 1
         local target=clamp(old*1.45^clamp(delta,-8,8),1,3)
         if math.abs(old-target)<.000001 then return end
@@ -318,19 +319,19 @@ function S.InitInstanceFloors()
         if previous and geometry then scrollTo(S.FloorZoomOffset(previous,geometry,hx,hy,x,y)) end
     end)
     viewport:SetScript("OnMouseDown",function(self,button)
-        if button~="LeftButton" or S.Blocked() or not S.db.smoothZoom or (zoom or 1)<=1 then return end
+        if button~="LeftButton" or S.ViewBlocked() or not S.db.smoothZoom or (zoom or 1)<=1 then return end
         local x,y=GetCursorPosition()
         if not S.Number(x) or not S.Number(y) then return end
         drag={x=x,y=y,h=self:GetHorizontalScroll(),v=self:GetVerticalScroll()}
         self:SetScript("OnUpdate",function(v)
-            if not drag or S.Blocked() or not IsMouseButtonDown("LeftButton") then stopDrag(); return end
+            if not drag or S.ViewBlocked() or not IsMouseButtonDown("LeftButton") then stopDrag(); return end
             local a,b=GetCursorPosition(); local s=v:GetEffectiveScale()
             if S.Number(a) and S.Number(b) and S.Number(s) and s>0 then scrollTo(drag.h-(a-drag.x)/s,drag.v+(b-drag.y)/s) end
         end)
     end)
     viewport:SetScript("OnMouseUp",function(_,button)
         stopDrag()
-        if button=="RightButton" and not S.Blocked() and not IsShiftKeyDown() and not IsControlKeyDown() and not IsAltKeyDown() then S.HideInstanceFloor() end
+        if button=="RightButton" and not S.ViewBlocked() and not IsShiftKeyDown() and not IsControlKeyDown() and not IsAltKeyDown() then S.HideInstanceFloor() end
     end)
     viewport:SetScript("OnSizeChanged",function() stopDrag(); layout(true) end)
     if m.OnCanvasSizeChanged then hooksecurefunc(m,"OnCanvasSizeChanged",function() if S.InstanceFloorVisible() then layout(true) end end) end

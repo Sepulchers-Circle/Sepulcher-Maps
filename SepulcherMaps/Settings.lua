@@ -14,7 +14,7 @@ function S.InitSettings()
         local check=CreateFrame("CheckButton",nil,panel,"UICheckButtonTemplate"); check:SetSize(24,24); check:SetPoint("TOPLEFT",9,-32-(i-1)*27)
         local text=check:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); text:SetPoint("LEFT",check,"RIGHT",3,0); text:SetText(label)
         check:SetScript("OnClick",function(self)
-            if S.Blocked() then self:SetChecked(S.db[key]); return end
+            if S.ViewBlocked() or (key=="movable" and S.Blocked()) then self:SetChecked(S.db[key]); return end
             S.db[key]=not not self:GetChecked(); S.Apply()
         end)
         checks[key]=check
@@ -35,7 +35,7 @@ function S.InitSettings()
         local button=S.Button(panel,label,width)
         if previous then button:SetPoint("LEFT",previous,"RIGHT",3,0) else button:SetPoint("TOPLEFT",60,-333) end
         button:SetScript("OnClick",function()
-            if S.Blocked() or S.db.travelPinSize==key then return end
+            if S.ViewBlocked() or S.db.travelPinSize==key then return end
             S.db.travelPinSize=key
             S.SyncSettings()
             S.RefreshTravelPins()
@@ -79,6 +79,6 @@ function S.InitSettings()
         end
         opacity:SetText(("Map opacity: %d%%"):format(math.floor(S.db.opacity*100+.5)))
     end
-    S.settingsButton:SetScript("OnClick",function() if not S.Blocked() then panel:SetShown(not panel:IsShown()) end end)
+    S.settingsButton:SetScript("OnClick",function() if not S.ViewBlocked() then panel:SetShown(not panel:IsShown()) end end)
     panel:HookScript("OnShow",S.SyncSettings); panel:Hide()
 end

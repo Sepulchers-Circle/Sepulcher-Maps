@@ -40,7 +40,8 @@ function map:GetPinFrameLevelsManager()return {GetValidFrameLevel=function(_,k)r
 assert(S.MapPinLevel(map,'PIN_FRAME_LEVEL_MAP_HIGHLIGHT')==2007)
 assert(S.MapPinLevel(map,'PIN_FRAME_LEVEL_DUNGEON_ENTRANCE')==2010)
 assert(S.MapPinLevel(map,'PIN_FRAME_LEVEL_WAYPOINT_LOCATION')==2040)
-S.map=map;S.db={flightPins=true,entrancePins=true};S.Blocked=function()return false end;S.InstanceFloorVisible=function()return false end
+S.map=map;S.db={flightPins=true,entrancePins=true};S.ViewBlocked=function()return S.Blocked() end
+S.Blocked=function()return false end;S.InstanceFloorVisible=function()return false end
 S.TravelInstances={};S.TravelStops={};S.FlightReferenceNodes={{1,'Fallback',0,.3,.4,1},{2,'Enemy',0,.5,.6,2},{3,'Neutral',0,.7,.8,3},{4,'Class only',0,.9,.9,1,'DRUID'}}
 CreateVector2D=function(x,y)return {GetXY=function()return x,y end}end
 C_Map={GetMapInfo=function()return {mapType=3}end,GetWorldPosFromMapPos=function(id,v)return 0,v end,GetMapPosFromWorldPos=function(c,v,id)return id,v end,GetMapChildrenInfo=function()return {{mapID=43,name='City'}}end,GetMapRectOnMap=function()return .2,.4,.3,.5 end}
@@ -86,5 +87,7 @@ S.TravelStops[1][4]="Horde"; S.RefreshTravelPins(true)
 assert(pin.ring.desaturated and pin.ring.color[1]==1 and pin.ring.color[2]==.25)
 S.TravelStops[1][4]="Neutral"; S.RefreshTravelPins(true)
 assert(not pin.ring.desaturated and pin.ring.color[1]==1 and pin.ring.color[2]==1 and pin.ring.color[3]==1)
+S.Blocked=function()return true end; S.ViewBlocked=function()return false end
+S.RefreshTravelPins(true); assert(pin.shown)
 S.db.transportPins=false;S.RefreshTravelPins(true);assert(not frames[1].shown)
 print('Alpha 15 global managed levels, native flight deduplication, static fallback, faction/class filter, city choices, zoom geometry and toggle passed')

@@ -89,7 +89,7 @@ SlashCmdList.SEPULCHERMAPS = function(msg)
     end
     if msg == "dungeon" then
         local id,kind,name=S.CurrentInstance()
-        if not id then S.Print("No readable instance identity (or combat/Edit Mode)."); return end
+        if not id then S.Print("No readable instance identity (or Edit Mode)."); return end
         local floors=S.SelectInstanceFloor(id,kind)
         S.Print(("Instance: %s (%d), type: %s. Static reference: %s."):format(name,id,kind,floors and "available" or "not available"))
         return
@@ -101,8 +101,9 @@ SlashCmdList.SEPULCHERMAPS = function(msg)
         S.Print("Map window reset.")
         return
     end
-    if S.Blocked() then S.Print("Open settings outside combat and Edit Mode."); return end
+    if S.ViewBlocked() then S.Print("Open settings outside Edit Mode."); return end
     if not WorldMapFrame or not WorldMapFrame:IsShown() then
+        if S.Blocked() then S.Print("Open the map normally during combat."); return end
         if ToggleWorldMap then ToggleWorldMap() end
     end
     attach()

@@ -46,7 +46,7 @@ function S.WaypointRemaining(px,py,x,y,w,h)
 end
 local function active()
     local m,p=S.map,S.db.waypoint
-    if S.Blocked() or not m:IsShown() or not S.db.waypoints or (S.InstanceFloorVisible and S.InstanceFloorVisible()) or type(p)~="table" then return end
+    if S.ViewBlocked() or not m:IsShown() or not S.db.waypoints or (S.InstanceFloorVisible and S.InstanceFloorVisible()) or type(p)~="table" then return end
     local id=m:GetMapID()
     if not S.Number(id) or not S.Number(p.mapID) or id~=p.mapID or not S.Point(p.x,p.y) then return end
     return m,p
@@ -64,6 +64,9 @@ function S.RefreshWaypointPath()
     if not m then S.HideWaypoint(); return end
     raise(m)
     if not line then return end
+    if S.Blocked() then
+        stopLine(); routeStatus="Walking route paused during combat"; return
+    end
     local px,py=S.Player(p.mapID)
     local d,yards=distance(px,py,p)
     if not d or d==0 then
@@ -116,7 +119,7 @@ function S.RefreshWaypoint()
     raise(m)
     S.pin:Show()
     S.RefreshWaypointPath()
-    if line and not ticker and C_Timer and C_Timer.NewTicker then
+    if not S.Blocked() and line and not ticker and C_Timer and C_Timer.NewTicker then
         ticker=C_Timer.NewTicker(1,S.RefreshWaypointPath)
     end
 end
@@ -127,7 +130,7 @@ function S.InitWaypoints()
     S.arrow=arrow; S.waypointButton=b
     b:RegisterForClicks("LeftButtonUp","RightButtonUp")
     b:SetScript("OnClick",function(_,button)
-        if S.Blocked() then return end
+        if S.ViewBlocked() then return end
         if button=="RightButton" then clear(); return end
         S.db.waypoints=not S.db.waypoints; S.RefreshWaypoint(); if S.SyncSettings then S.SyncSettings() end
     end)
@@ -149,12 +152,14 @@ function S.InitWaypoints()
     end
     local pin=CreateFrame("Button",nil,canvas); pin:SetSize(24,24); pin:SetFrameLevel(canvas:GetFrameLevel()+30)
     local t=pin:CreateTexture(nil,"OVERLAY"); t:SetAllPoints(); arrowTexture(t); tint(t,true)
-    pin:RegisterForClicks("RightButtonUp"); pin:SetScript("OnClick",function() if not S.Blocked() then clear() end end)
+    pin:RegisterForClicks("RightButtonUp"); pin:SetScript("OnClick",function() if not S.ViewBlocked() then clear() end end)
     pin:SetScript("OnEnter",function(self)
         local p=S.db.waypoint; if not p or not S.Point(p.x,p.y) then return end
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Personal waypoint")
         GameTooltip:AddLine(("%.1f, %.1f"):format(p.x*100,p.y*100),1,.85,.48)
-        local x,y=S.Player(p.mapID); local d,yards=distance(x,y,p)
+        local x,y
+        if not S.Blocked() then x,y=S.Player(p.mapID) end
+        local d,yards=distance(x,y,p)
         if d and yards then GameTooltip:AddLine(("Approx. %d yd direct"):format(math.floor(d+.5)),.85,.85,.85) end
         GameTooltip:AddLine(routeStatus,.85,.85,.85,true)
         GameTooltip:AddLine("Right-click to remove",.7,.7,.7); GameTooltip:Show()
@@ -163,7 +168,7 @@ function S.InitWaypoints()
     pin:Hide(); S.pin=pin
     if m.AddCanvasClickHandler then
         m:AddCanvasClickHandler(function(map,button,x,y)
-            if button~="RightButton" or not IsShiftKeyDown() or not S.db.waypoints or S.Blocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) then return false end
+            if button~="RightButton" or not IsShiftKeyDown() or not S.db.waypoints or S.ViewBlocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) then return false end
             local id=map:GetMapID(); if not S.Number(id) or not S.Point(x,y) then return false end
             S.db.waypoint={mapID=id,x=x,y=y}; S.RefreshWaypoint(); return true
         end,100)
