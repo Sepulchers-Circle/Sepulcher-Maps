@@ -151,7 +151,7 @@ local function acquire(c,unit)
     pin:SetScript("OnEnter",function(self)
         if S.ViewBlocked() or not self.unit then return end
         if self.estimated then
-            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Approximate position"); GameTooltip:AddLine(self.held and "Last known position; updates paused" or "Experimental navigation estimate",.9,.8,.5); GameTooltip:Show(); return
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Approximate position"); GameTooltip:AddLine(self.held and "Last known position; updates paused" or "Experimental navigation estimate",.9,.8,.5); GameTooltip:AddLine("Arrow is a position symbol, not facing.",.8,.8,.8); GameTooltip:Show(); return
         end
         local name=call(UnitName,self.unit)
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
@@ -169,7 +169,7 @@ local function place(c,unit,x,y)
     local pin=acquire(c,unit)
     pin.unit=unit; pin.estimated=nil; pin.held=nil
     if pin.estimateCore then
-        pin.estimateCore:Hide(); pin.estimateBorder:Hide(); pin.estimateText:Hide()
+        pin.estimateCore:Hide(); pin.estimateText:Hide()
         pin.icon:Show()
         pin:SetFrameLevel(c.paper:GetFrameLevel()+5)
     end
@@ -208,29 +208,26 @@ local function estimated(c)
     local pin=acquire(c,"player");pin.unit="player";pin.estimated=true;pin.held=held==true
     pin:SetFrameLevel(c.paper:GetFrameLevel()+8)
     pin:ClearAllPoints();pin:SetPoint("CENTER",c.paper,"TOPLEFT",x*w,-y*h)
-    -- Asset-independent marker, distinct from the map's gold entrance art.
-    -- No arrow direction is inferred from an approximate position.
+    -- Bundled, outlined arrow marker; no dependency on client texture paths.
+    -- Fixed upright as a position symbol, not a claim about player heading.
     if not pin.estimateCore then
-        local border=pin:CreateTexture(nil,"ARTWORK")
-        border:SetSize(20,20);border:SetPoint("CENTER",pin,"CENTER",0,0)
-        border:SetColorTexture(.02,.07,.10,1)
         local core=pin:CreateTexture(nil,"OVERLAY")
-        core:SetSize(12,12);core:SetPoint("CENTER",pin,"CENTER",0,0)
-        core:SetColorTexture(.2,.95,1,1)
+        core:SetSize(26,26);core:SetPoint("CENTER",pin,"CENTER",0,0)
+        core:SetTexture("Interface\\AddOns\\SepulcherMaps\\EstimateArrow.tga")
         local text=pin:CreateFontString(nil,"OVERLAY","GameFontNormal")
         text:SetPoint("BOTTOM",pin,"TOP",0,1);text:SetText("YOU")
         text:SetTextColor(.3,1,1)
         text:SetShadowColor(0,0,0,1);text:SetShadowOffset(1,-1)
-        pin.estimateBorder,pin.estimateCore,pin.estimateText=border,core,text
+        pin.estimateCore,pin.estimateText=core,text
     end
     if held then
-        pin.estimateCore:SetColorTexture(.35,.42,.46,1)
+        pin.estimateCore:SetVertexColor(.55,.62,.66,1)
         pin.estimateText:SetText("LAST");pin.estimateText:SetTextColor(.75,.8,.85)
     else
-        pin.estimateCore:SetColorTexture(.2,.95,1,1)
+        pin.estimateCore:SetVertexColor(.2,.95,1,1)
         pin.estimateText:SetText("YOU");pin.estimateText:SetTextColor(.3,1,1)
     end
-    pin.icon:Hide();pin.estimateBorder:Show();pin.estimateCore:Show();pin.estimateText:Show()
+    pin.icon:Hide();pin.estimateCore:Show();pin.estimateText:Show()
     pin:Show()
     label(c,((held and "last known (tracking paused)" or "approximate position").." (%.1f, %.1f)"):format(x*100,y*100))
     return true

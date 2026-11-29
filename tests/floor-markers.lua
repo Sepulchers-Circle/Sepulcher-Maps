@@ -157,11 +157,12 @@ S.StopFloorMarkers()
 S.ResolveFloorPositionMap=originalResolve
 print("Native-only fallback respects display policy without reading coordinates")
 
--- Estimate marker is visible without a game texture, clearly labelled and
+-- Estimate marker uses bundled arrow art, clearly labelled and
 -- positioned above other pins. Switching to direct position restores native art.
 local function estimateWidget()
     local w=widget()
     function w:SetColorTexture(...)self.rgba={...}end
+    function w:SetVertexColor(...)self.tint={...}end
     function w:SetTextColor(...)self.textColor={...}end
     function w:SetShadowColor()end
     function w:SetShadowOffset()end
@@ -186,19 +187,23 @@ local estimatePaper=widget()
 S.StartFloorMarkers(estimatePaper,status,3039,floor,"Reference")
 local ep=assert(estimatePin)
 assert(ep.shown and ep.estimated and ep.level==9 and ep.estimateText.text=="YOU")
-assert(ep.estimateCore.shown and ep.estimateBorder.shown and not ep.icon.shown)
+assert(ep.estimateCore.shown and not ep.icon.shown)
+assert(ep.estimateCore.asset=="Interface\\AddOns\\SepulcherMaps\\EstimateArrow.tga" and ep.estimateCore.tint[1]==.2)
+local asset=assert(io.open("SepulcherMaps/EstimateArrow.tga","rb"));local raw=asset:read("*a");asset:close()
+assert(#raw==18+32*32*4 and raw:byte(3)==2 and raw:byte(13)==32 and raw:byte(15)==32 and raw:byte(17)==32 and raw:byte(18)==40)
+assert(raw:byte(22)==0 and raw:byte(18+(16*32+16)*4+4)==255)
 assert(ep.point[4]==210 and ep.point[5]==-240)
 assert(status.text:find("35.0, 60.0",1,true))
 S.EstimateDungeonPosition=function()return .4,.65,.5 end
 tick.fn()
 assert(ep.point[4]==240 and ep.point[5]==-260 and ep.shown)
 S.EstimateDungeonPosition=function()return .4,.65,.5,true end
-tick.fn();assert(ep.shown and ep.held and ep.estimateText.text=="LAST" and status.text:find("tracking paused",1,true))
+tick.fn();assert(ep.shown and ep.held and ep.estimateText.text=="LAST" and ep.estimateCore.tint[1]==.55 and status.text:find("tracking paused",1,true))
 S.EstimateDungeonPosition=function()return .4,.65,.5,false end
-tick.fn();assert(ep.shown and not ep.held and ep.estimateText.text=="YOU")
+tick.fn();assert(ep.shown and not ep.held and ep.estimateText.text=="YOU" and ep.estimateCore.tint[1]==.2)
 S.ResolveFloorPositionMap=function()return 2548,{0,0,1,1},4,false end
 S.EstimateDungeonPosition=function()end
 player=p;tick.fn()
 assert(ep.shown and not ep.estimated and ep.icon.shown and not ep.estimateCore.shown and not ep.estimateText.shown)
 S.StopFloorMarkers();assert(not ep.shown)
-print("Asset-independent estimate marker, movement, direct-position transition and cleanup passed")
+print("Bundled estimate arrow, movement, direct-position transition and cleanup passed")

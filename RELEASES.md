@@ -80,3 +80,6 @@ Owner approved publication for in-game testing. Optional navigation-distance pos
 
 ## Maps Alpha 28 — experimental player marker visibility
 Asset-independent cyan YOU marker above boss pins, normalized map coordinates in status, and improved one-shot estimate diagnostics. Feature CI passed (46274752386). Experimental estimate remains opt-in, with existing combat and tracking safeguards. Live position accuracy and visibility remain unverified. Owner approved publication; release CI gates publication. Companion unchanged.
+
+## Maps Alpha 29 — combat-safe held position and arrow marker
+Keep a fresh last known estimate visible as a grey LAST arrow during combat, resume automatically after combat. No combat sampling or protected tracking writes. Hold expires four seconds after combat if no new fix. Replace the square with original bundled outlined arrow art (cyan YOU / grey LAST); fixed upright position symbol, not inferred facing. Combat feature CI passed (46275565631); final release checks and in-game validation pending. Owner approved publication; companion unchanged.

@@ -66,5 +66,7 @@ Owner requested the public navigation-distance technique used by ForeverDungeonR
 ## Alpha 28 — estimated player marker visibility
 Alpha 27 returned an accepted estimate in Zul’Farrak, but the party-dot texture was not recognizable in the live screenshot. Use a cyan YOU marker rendered with solid textures and a label, above static boss markers. The status displays approximate map percentages; /sm player reports fix age, residual, and sample outcome. No coordinates stored. This is a visibility/diagnostic improvement, not proof that estimated positions are accurate. Live movement checks still required.
 
-## Unreleased — combat-safe last known marker
+## Alpha 29 — combat-safe last known marker
 Keep the most recent fresh experimental fix visible in combat as a grey LAST marker, clearly labelled tracking paused. No measurements or navigation mutations during combat. Resume automatically afterward, retaining the held fix for at most four seconds pending a fresh sample. Clear when the map closes or eligibility changes. Native tracking unaffected. This does not provide live estimated combat movement.
+
+Alpha 29 also replaces the square with an original bundled outlined arrow texture, cyan for fresh estimates and grey for held positions. Fixed upright indicates location only, not heading. Native arrows remain unchanged.
