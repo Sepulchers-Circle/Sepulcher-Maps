@@ -5,6 +5,8 @@ local _, S = ...
 local context, timer
 local pool={}
 local nativePin
+-- Classic GroupMembersPin uses this texture, not the Retail arrow atlas.
+local PLAYER_ARROW_TEXTURE="Interface\\WorldMap\\WorldMapArrow"
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
 local function call(fn,...)
     if type(fn)~="function" then return end
@@ -99,7 +101,7 @@ local function renderNative(c)
         if c.nativeMap~=c.positionMap then
             nativePin:SetUiMapID(c.positionMap)
             nativePin:ClearUnits()
-            nativePin:AddUnit("player","UI-WorldMapArrow",27,27,1,1,1,1,7,true)
+            nativePin:AddUnit("player",PLAYER_ARROW_TEXTURE,27,27,1,1,1,1,7,true)
             nativePin:FinalizeUnits()
             c.nativeMap=c.positionMap
         end
@@ -156,11 +158,9 @@ local function place(c,unit,x,y)
     if unit=="player" then
         local facing=call(GetPlayerFacing)
         local arrow=false
-        if S.Number(facing) and pin.icon.SetRotation and pin.icon.SetAtlas then
-            local ok,info=pcall(function() return C_Texture and C_Texture.GetAtlasInfo("UI-WorldMapArrow") end)
-            if ok and safe(info) and info then
-                arrow=pcall(pin.icon.SetAtlas,pin.icon,"UI-WorldMapArrow")
-            end
+        if S.Number(facing) and pin.icon.SetRotation then
+            local ok,result=pcall(pin.icon.SetTexture,pin.icon,PLAYER_ARROW_TEXTURE)
+            arrow=ok and safe(result) and result~=false
         end
         if arrow then
             pin.icon:SetRotation(facing)
@@ -227,7 +227,7 @@ function S.RefreshFloorMarkers()
             elseif pool[unit] then hide(pool[unit]) end
         elseif pool[unit] then hide(pool[unit]) end
     end
-    if native then label(c,("native player arrow · %d party"):format(count))
+    if native then label(c,("native arrow requested · %d party"):format(count))
     elseif S.db.floorPartyMarkers then label(c,("you + %d party"):format(count)) else label(c,"player position") end
 end
 function S.StartFloorMarkers(paper,status,gameID,floor,base)
@@ -274,6 +274,7 @@ function S.PlayerMarkerDiagnostic()
         local x,y=S.ReadFloorUnit(2548,"player")
         local inside=cal and x and S.ProjectFloorMarker(cal,x,y)
         lines[#lines+1]="Riverglades player position: "..(x and "readable" or "unavailable").."; native reference calibration: "..(cal and "valid" or "unavailable").."; within reference: "..(inside and "yes" or "not confirmed").."."
+        lines[#lines+1]="Native arrow uses Classic texture; rendering must be visually confirmed."
         lines[#lines+1]="Illustration has no verified positional alignment."
     end
     return table.concat(lines,"\n")

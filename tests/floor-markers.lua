@@ -35,7 +35,8 @@ local function widget()
  function w:Hide()self.shown=false end
  function w:GetFrameLevel()return 1 end
  function w:GetSize()return 600,400 end
- function w:CreateTexture()return widget()end
+ function w:CreateTexture()self.texture=widget();return self.texture end
+ function w:SetTexture(v)self.asset=v;return true end
  function w:SetText(t)self.text=t end
  return w
 end
@@ -95,7 +96,7 @@ CreateFrame=function(kind,_,parent)
     function native:GetParent()return parent end
     function native:SetUiMapID(id)assert(id==2548)end
     function native:ClearUnits()end
-    function native:AddUnit(unit,atlas,_,_,_,_,_,_,_,facing)assert(unit=="player" and atlas=="UI-WorldMapArrow" and facing==true);adds=adds+1 end
+    function native:AddUnit(unit,atlas,_,_,_,_,_,_,_,facing)assert(unit=="player" and atlas=="Interface\\WorldMap\\WorldMapArrow" and facing==true);adds=adds+1 end
     function native:FinalizeUnits()finals=finals+1 end
     return native
 end
@@ -109,5 +110,6 @@ tick.fn();assert(not native.shown and reads==n+2)
 C_Map.GetMapDisplayInfo=function()return false end
 tick.fn();assert(native.shown)
 player=p;tick.fn();assert(not native.shown and frames[1].shown)
+assert(frames[1].texture.asset=="Interface\\WorldMap\\WorldMapArrow")
 S.StopFloorMarkers();assert(not native.shown and tick.cancelled)
 print("Native renderer fallback, readable position preference, static crop geometry, display policy and cleanup passed")

@@ -128,3 +128,6 @@ Use the Sepulchers Circle guild crest for the organization and the separate cart
 
 ## Configurable travel markers (unreleased)
 - Persist Small/Medium/Large for custom transport, dungeon/raid and fallback flight pins; default Medium retains Alpha 17 geometry. Scale icon, ring, hitbox, cluster spacing and fallback text without moving map anchors. Native Blizzard pins remain unchanged. Transport ring and fallback glyph colors follow intended faction metadata: Alliance blue, Horde red, neutral gold. Homogeneous faction transport clusters use that color; mixed clusters and non-transport markers retain gold. No access restrictions inferred. Live visual verification required; publication requires owner approval.
+
+## Unreleased — Classic dungeon player arrow compatibility
+- Use the Classic native player arrow texture (`Interface\\WorldMap\\WorldMapArrow`) for display-only UnitPositionFrame and readable position markers. No changes to coordinate restrictions or map calibration; native rendering remains client-controlled and must be confirmed visually. No new release without approval.
