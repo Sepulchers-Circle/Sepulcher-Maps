@@ -55,6 +55,19 @@
       ]
     },
     {
+      "tag_name": "companion-v0.4.5",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "Sepulchers-Circle-Update-Companion-v0.4.5-Linux-x64",
+          "browser_download_url": "https://github.com/Sepulchers-Circle/Sepulcher-Maps/releases/download/companion-v0.4.5/Sepulchers-Circle-Update-Companion-v0.4.5-Linux-x64",
+          "digest": "sha256:7f461d77ecacfed8df7525c3e2ee5c7bf86bfc7d894e8a5d89a49a3c9c43c209",
+          "size": 5804184
+        }
+      ]
+    },
+    {
       "tag_name": "v0.1.0-alpha.5",
       "draft": false,
       "prerelease": true,
