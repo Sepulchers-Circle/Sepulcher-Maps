@@ -62,3 +62,6 @@ Illustrated maps automatically start tracking on a calibrated native-reference i
 
 ## Maps Alpha 22 — single full-size dungeon map
 Retire the uncalibrated illustration and inset, including the unused BLP. Use native dungeon maps or validated full-size native reference geometry with automatic player tracking and combat-safe presentation. No mode switch or diagnostic command needed. Feature regression CI passed (46268234562); release CI and live player visibility still require verification. Companion unchanged. Owner approved publication.
+
+## Maps Alpha 23 — numbered boss markers
+Six owner-confirmed approximate Krol’dok encounter locations, reusable floor-specific dataset and renderer, hover details, shared icon sizes and visibility toggle. Defeat status only from readable successful encounter events in the current visit. No position guesses or restricted-data access. Owner approved publication; release gated on full CI, live verification required. Companion unchanged.
