@@ -50,3 +50,6 @@ Persistent Small/Medium/Large sizes for custom travel markers, faction-colored t
 
 ## Maps Alpha 19 — calibrated styled dungeon navigation
 Krol’dok defaults to native reference geometry with warm styling and shared calibrated player marker rendering. Plain Reference and untracked Artwork remain selectable. The regenerated raster is not installed because landmark alignment is not verified. CI validation gates publication; live tracking is unverified. Companion unchanged.
+
+## Legacy release cleanup
+Owner approved removal of the 21 published Maps alpha releases older than v0.1.3-alpha.17. The publish workflow retires only their recorded release IDs after validation and after confirming Alpha 17–19 and current companion remain published, then regenerates the release index. Source tags and commit history are retained, including v0.1.0-alpha.5 required for the companion bootstrap; all companion releases remain untouched. Retired release ZIPs are no longer available through GitHub Releases. This is a fixed, idempotent cleanup, not a rolling deletion policy.
