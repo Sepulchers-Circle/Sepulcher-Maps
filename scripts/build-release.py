@@ -58,6 +58,7 @@ else:
 run("lua5.1", "tests/zone-levels.lua")
 run("lua5.1", "tests/instance-floors.lua")
 run("lua5.1", "tests/floor-markers.lua")
+run("lua5.1", "tests/dungeon-boss-markers.lua")
 run("lua5.1", "tests/dungeon-player-map.lua")
 run("lua5.1", "tests/map-aspect.lua")
 run("lua5.1", "tests/waypoints.lua")

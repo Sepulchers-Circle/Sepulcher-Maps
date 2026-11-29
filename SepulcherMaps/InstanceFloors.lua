@@ -62,6 +62,7 @@ function S.HideInstanceFloor(silent)
     local was=panel:IsShown()
     stopDrag()
     if S.StopFloorMarkers then S.StopFloorMarkers() end
+    if S.StopBossMarkers then S.StopBossMarkers() end
     panel:Hide()
     restoreToolbar()
     for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
@@ -119,6 +120,7 @@ local function layout(reset)
     if viewport.UpdateScrollChildRect then viewport:UpdateScrollChildRect() end
     if reset then scrollTo(0,0) else scrollTo(viewport:GetHorizontalScroll(),viewport:GetVerticalScroll()) end
     if S.RefreshFloorMarkers then S.RefreshFloorMarkers() end
+    if S.RefreshBossMarkers then S.RefreshBossMarkers() end
 end
 local function showFloor(index)
     if S.ViewBlocked() or not floorList or not floorList[index] then return false end
@@ -128,6 +130,7 @@ local function showFloor(index)
     end
     stopDrag()
     if S.StopFloorMarkers then S.StopFloorMarkers() end
+    if S.StopBossMarkers then S.StopBossMarkers() end
     local floor=floorList[index]
     local list=floor.tiles or floor
     for i=#tiles+1,#list do tiles[i]=paper:CreateTexture(nil,"ARTWORK") end
@@ -158,6 +161,7 @@ local function showFloor(index)
     if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
     showPanel(); layout(true)
     if S.StartFloorMarkers then S.StartFloorMarkers(paper,status,instanceID,floor,base) end
+    if S.StartBossMarkers then S.StartBossMarkers(paper,instanceID,floor) end
     return true
 end
 function S.ShowInstanceFloor(gameID,kind,name)

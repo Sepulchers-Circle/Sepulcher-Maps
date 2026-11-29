@@ -143,6 +143,7 @@ function S.Apply()
     if S.RefreshZoneLevels then S.RefreshZoneLevels() end
     if S.RefreshTravelPins then S.RefreshTravelPins(true) end
     if S.SyncFloorMarkers then S.SyncFloorMarkers() end
+    if S.RefreshBossMarkers then S.RefreshBossMarkers() end
 end
 function S.InitMap(map)
     S.map=map; S.baseWidth=map:GetWidth(); S.baseHeight=map:GetHeight(); S.baseZoom=map:GetCanvasContainer().mouseWheelZoomMode or MAP_CANVAS_MOUSE_WHEEL_ZOOM_BEHAVIOR_FULL
