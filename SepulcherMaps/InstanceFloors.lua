@@ -1,6 +1,7 @@
 local _, S = ...
 local panel, viewport, scrollChild, paper, title, status, prev, nextFloor, close, tiles
 local floorList, floorIndex, mapName, instanceID
+local followTimer, followPlayer, observedFloor, manualBrowse
 local fitScale, zoom, drag, geometry
 local toolbarLevel
 local function showPanel()
@@ -75,6 +76,10 @@ end
 function S.InstanceFloorVisible()
     return panel and panel:IsShown()
 end
+local function stopFollow()
+    if followTimer then followTimer:Cancel(); followTimer=nil end
+    followPlayer,observedFloor,manualBrowse=nil,nil,nil
+end
 local function stopDrag()
     drag=nil
     if viewport then viewport:SetScript("OnUpdate",nil) end
@@ -82,6 +87,7 @@ end
 function S.HideInstanceFloor(silent)
     if not panel then return end
     local was=panel:IsShown()
+    stopFollow()
     stopDrag()
     if S.StopFloorMarkers then S.StopFloorMarkers() end
     if S.StopBossMarkers then S.StopBossMarkers() end
@@ -144,6 +150,27 @@ local function layout(reset)
     if S.RefreshFloorMarkers then S.RefreshFloorMarkers() end
     if S.RefreshBossMarkers then S.RefreshBossMarkers() end
 end
+-- Remember one selected reference (not player coordinates or a history).
+-- A stable artwork identifier avoids restoring an unrelated reordered floor.
+local function floorKey(floor)
+    local key=floor.referenceID or floor.positionMap or (floor.tiles and floor.tiles[1] and floor.tiles[1][1]) or floor[1]
+    if S.Number(key) and key>0 and key%1==0 then return key end
+end
+local function rememberedIndex(id,floors)
+    local saved=S.db and S.db.lastDungeonFloor
+    if type(saved)~="table" or saved.instance~=id or not S.Number(saved.key) then return end
+    local match
+    for i,floor in ipairs(floors) do
+        if floorKey(floor)==saved.key then if match then return end;match=i end
+    end
+    return match
+end
+local function rememberFloor()
+    if not followPlayer or not S.db or not floorList or not floorIndex then return end
+    local id,kind=S.CurrentInstance()
+    local key=floorKey(floorList[floorIndex])
+    if id==instanceID and kind=="party" and key then S.db.lastDungeonFloor={instance=id,key=key} end
+end
 local function showFloor(index)
     if S.ViewBlocked() or not floorList or not floorList[index] then return false end
     if not S.NativeFloorAvailable(floorList[index]) then
@@ -184,16 +211,51 @@ local function showFloor(index)
     showPanel(); layout(true)
     if S.StartFloorMarkers then S.StartFloorMarkers(paper,status,instanceID,floor,base) end
     if S.StartBossMarkers then S.StartBossMarkers(paper,instanceID,floor) end
+    rememberFloor()
     return true
+end
+local function detectedIndex()
+    if not followPlayer or not floorList then return end
+    local actual,kind=S.CurrentInstance()
+    if actual~=instanceID or kind~="party" then return end
+    local index=S.IdentifyPositionFloor and S.IdentifyPositionFloor(instanceID,floorList)
+    if index then return index end
+    local estimated=S.EstimatedCurrentFloor and S.EstimatedCurrentFloor(instanceID)
+    if estimated then
+        for i,floor in ipairs(floorList) do if floor==estimated then return i end end
+    end
+end
+function S.RefreshInstanceFloorSelection()
+    if not followPlayer or not S.InstanceFloorVisible() or not S.map:IsShown() or S.ViewBlocked() or not S.db.instanceFloors then return end
+    local id,kind=S.CurrentInstance()
+    if id~=instanceID or kind~="party" then S.HideInstanceFloor(true);return end
+    local index=detectedIndex()
+    if not index then return end
+    if observedFloor~=index then observedFloor=index;manualBrowse=nil end
+    if not manualBrowse and index~=floorIndex then showFloor(index) end
+end
+local function browseFloor(index)
+    if not floorList or not floorList[index] then return end
+    local current=detectedIndex()
+    if current then observedFloor=current end
+    if showFloor(index) then manualBrowse=true end
 end
 function S.ShowInstanceFloor(gameID,kind,name,wing)
     if S.ViewBlocked() or not S.map:IsShown() or not S.db.instanceFloors then return false end
     local floors=S.SelectInstanceFloor(gameID,kind,wing)
     if not floors then return false end
+    stopFollow()
     floorList,mapName,instanceID=floors,name or "Dungeon",gameID
-    local index=1
-    if wing==nil and S.SelectPositionFloor then index=S.SelectPositionFloor(gameID,floors) end
-    if showFloor(index) then return true end
+    local actual,actualKind=S.CurrentInstance()
+    followPlayer=wing==nil and actual==gameID and actualKind=="party"
+    observedFloor=detectedIndex()
+    local index=observedFloor or (followPlayer and rememberedIndex(gameID,floors)) or 1
+    if showFloor(index) or index~=1 and showFloor(1) then
+        if followPlayer and #floors>1 and C_Timer and C_Timer.NewTicker then
+            followTimer=C_Timer.NewTicker(.5,S.RefreshInstanceFloorSelection)
+        end
+        return true
+    end
     S.HideInstanceFloor(true)
     return false
 end
@@ -241,8 +303,8 @@ function S.InitInstanceFloors()
     close:SetScript("OnClick",function() if not S.ViewBlocked() then S.HideInstanceFloor() end end)
     prev=S.Button(controls,"<",24); prev:SetPoint("BOTTOMLEFT",6,4)
     nextFloor=S.Button(controls,">",24); nextFloor:SetPoint("LEFT",prev,"RIGHT",2,0)
-    prev:SetScript("OnClick",function() if floorIndex then showFloor(floorIndex-1) end end)
-    nextFloor:SetScript("OnClick",function() if floorIndex then showFloor(floorIndex+1) end end)
+    prev:SetScript("OnClick",function() if floorIndex then browseFloor(floorIndex-1) end end)
+    nextFloor:SetScript("OnClick",function() if floorIndex then browseFloor(floorIndex+1) end end)
     status=controls:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     status:SetPoint("BOTTOM",controls,"BOTTOM",0,7)
     status:SetJustifyH("CENTER"); status:SetWordWrap(false)

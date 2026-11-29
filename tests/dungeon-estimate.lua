@@ -77,3 +77,17 @@ before=mutations
 now=now+.25;assert(not S.EstimateDungeonPosition(209,floor) and mutations==before and pid==999)
 S.StopDungeonEstimate();assert(pid==999)
 print("Synthetic estimate math, opt-in, bounded rounds, combat-safe restoration and manual tracking priority passed")
+
+-- A fresh unique estimate on a different reference is a floor hint only.
+S.StopDungeonEstimate()
+kind,pt,pid=nil,nil,nil
+local other={positionMap=220,estimateBounds={0,0,150,300}}
+floor.estimateBounds={400,400,1000,1000}
+S.InstanceFloorData[209]={floor,other}
+now=now+20
+S.EstimateDungeonPosition(209,floor)
+for i=1,6 do now=now+.25;assert(not S.EstimateDungeonPosition(209,floor)) end
+assert(S.EstimatedCurrentFloor(209)==other)
+combat=true;assert(not S.EstimatedCurrentFloor(209));combat=false
+S.StopDungeonEstimate();assert(not S.EstimatedCurrentFloor(209))
+print("Unique other-floor estimate hint without wrong-floor coordinates passed")

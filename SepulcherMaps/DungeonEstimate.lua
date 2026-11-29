@@ -137,7 +137,9 @@ local function floorMatches(id,floor,n,w)
     local _,best=call(C_Map and C_Map.GetBestMapForUnit,"player")
     local _,mini=call(C_Minimap and C_Minimap.GetUiMapID)
     if S.Number(floor.positionMap) and (best==floor.positionMap or mini==floor.positionMap) then
-        return S.EstimateFloorPoint(floor,n,w)
+        local x,y=S.EstimateFloorPoint(floor,n,w)
+        if x then return x,y,floor end
+        return
     end
     local selected,seen,count=nil,false,0
     for _,source in ipairs({S.InstanceFloorData or {},S.InstanceMinimapData or {}}) do
@@ -148,7 +150,16 @@ local function floorMatches(id,floor,n,w)
             if x then count=count+1;selected=candidate end
         end
     end
-    if seen and count==1 and selected==floor then return S.EstimateFloorPoint(floor,n,w) end
+    if seen and count==1 then
+        -- A different floor can be selected only by unique geometry; do not
+        -- override an explicit icon-suppression policy on that destination.
+        if S.Number(selected.positionMap) then
+            local good,hidden=call(C_Map and C_Map.GetMapDisplayInfo,selected.positionMap)
+            if not good or (hidden~=nil and hidden~=false) then return end
+        end
+        local x,y=S.EstimateFloorPoint(selected,n,w)
+        return x,y,selected
+    end
 end
 local function wanted(id,floor)
     if disabled or not S.db or S.db.experimentalDungeonEstimate~=true or not S.db.floorMarkers or (S.ViewBlocked and S.ViewBlocked()) or id==3039 or not center(floor) then return false end
@@ -184,12 +195,12 @@ local function finish(success)
     nextAt=clock()+FAILURE_PAUSE
     if not success or not restored then fix=nil;lastResult="measurement stopped or tracking restoration failed";return end
     local n,w,res=S.SolveDungeonEstimate(r.readings,r.n,r.w)
-    local x,y
-    if n then x,y=floorMatches(r.id,r.floor,n,w) end
+    local x,y,selected
+    if n then x,y,selected=floorMatches(r.id,r.floor,n,w) end
     if x then
         local now=clock()
-        lastInterval=fix and not fix.held and fix.id==r.id and fix.floor==r.floor and now-fix.t or nil
-        fix={id=r.id,floor=r.floor,x=x,y=y,t=now,res=res}
+        lastInterval=fix and not fix.held and fix.id==r.id and fix.floor==selected and now-fix.t or nil
+        fix={id=r.id,floor=selected,x=x,y=y,t=now,res=res}
         nextAt=now+SUCCESS_PAUSE
         failures=0;lastResult=("accepted %d readings"):format(#r.readings)
     else
@@ -200,7 +211,7 @@ local function finish(success)
 end
 function S.EstimateDungeonPosition(id,floor)
     if not wanted(id,floor) then S.StopDungeonEstimate();return end
-    if fix and (fix.id~=id or fix.floor~=floor) then fix=nil end
+    if fix and fix.id~=id then fix=nil end
     if locked() then
         pause()
         if fix and fix.held and not fix.untilTime then return fix.x,fix.y,fix.res,true end
@@ -238,6 +249,11 @@ function S.EstimateDungeonPosition(id,floor)
         if not track(round) then disabled=true;finish(false) end
     end
     if fix and fix.id==id and fix.floor==floor and (fix.held and now<=fix.untilTime or not fix.held and now-fix.t<=4) then return fix.x,fix.y,fix.res,fix.held==true end
+end
+-- Fresh accepted floor identity only; never persist estimate coordinates.
+function S.EstimatedCurrentFloor(id)
+    if not fix or fix.id~=id or fix.held or clock()-fix.t>4 or locked() or not wanted(id,fix.floor) then return end
+    return fix.floor
 end
 function S.DungeonEstimateStatus()
     if disabled then return "stopped for session (failed measurement or tracking API)" end

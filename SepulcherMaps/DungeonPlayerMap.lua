@@ -135,13 +135,31 @@ function S.ResolveFloorPositionMap(gameID,floor)
         end
     end
 end
-function S.SelectPositionFloor(gameID,floors)
-    local index,best=1,math.huge
+-- Only an exact, unique current public map match may change a viewed floor.
+-- Journal candidates and synthetic IDs are not evidence of player floor.
+function S.IdentifyPositionFloor(gameID,floors)
+    if S.ViewBlocked() or not C_Map or type(floors)~="table" then return end
+    local actual,kind=S.CurrentInstance()
+    if actual~=gameID or kind~="party" then return end
+    local best=call(C_Map.GetBestMapForUnit,"player")
+    local mini=C_Minimap and call(C_Minimap.GetUiMapID)
+    local found
     for i,floor in ipairs(floors) do
         local id,_,rank=S.ResolveFloorPositionMap(gameID,floor)
-        if id and (rank or 1)<best then index,best=i,rank or 1 end
+        if S.Number(id) and id>0 and id<1000000 and (id==best or id==mini) and rank and rank<=2 then
+            if found and found~=i then return end
+            found=i
+        end
+        -- A contradictory exact bundled public identity is not a tie-breaker.
+        if S.Number(floor.positionMap) and floor.positionMap>0 and floor.positionMap<1000000 and (floor.positionMap==best or floor.positionMap==mini) then
+            if found and found~=i then return end
+            if id==floor.positionMap then found=i else return end
+        end
     end
-    return index
+    return found
+end
+function S.SelectPositionFloor(gameID,floors)
+    return S.IdentifyPositionFloor(gameID,floors) or 1
 end
 function S.PositionMapIsCurrent(gameID,mapID)
     if not C_Map then return false end

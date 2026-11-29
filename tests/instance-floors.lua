@@ -75,7 +75,10 @@ end
 textures={}
 local viewport
 CreateFrame=function(kind) local w=widget(); if kind=="ScrollFrame" then viewport=w end; return w end
-S.Button=function()return widget()end
+local buttons={}
+S.Button=function(_,label)local b=widget();buttons[label]=b;return b end
+local followTick
+C_Timer={NewTicker=function(interval,fn)assert(interval==.5);followTick={fn=fn,Cancel=function(self)self.cancelled=true end};return followTick end}
 S.map=widget()
 local canvas=widget()
 function S.map:GetCanvasContainer()return canvas end
@@ -232,3 +235,31 @@ combat=true
 assert(S.OpenDungeonFromEntrance(429,false,"Dire Maul - North","diremaul_north") and lastFloor.positionMap==235)
 S.HideInstanceFloor(true);combat=false
 print("Wing-specific floor isolation, journal bypass, missing assets and combat browsing passed")
+
+-- Own-dungeon floor switching, manual browsing, reopen and unknown identity.
+gameID=36
+local currentFloor
+S.IdentifyPositionFloor=function(id,floors)if id==36 then return currentFloor end end
+local floors=S.SelectInstanceFloor(36,"party")
+S.db.lastDungeonFloor=nil
+assert(S.ShowInstanceFloor(36,"party","Deadmines") and lastFloor==floors[1])
+currentFloor=2;followTick.fn();assert(lastFloor==floors[2] and S.db.lastDungeonFloor.key==floors[2].positionMap)
+local oldTicker=followTick
+S.HideInstanceFloor(true);assert(oldTicker.cancelled)
+currentFloor=nil
+assert(S.ShowInstanceFloor(36,"party","Deadmines") and lastFloor==floors[2])
+currentFloor=2;followTick.fn()
+buttons["<"].scripts.OnClick();assert(lastFloor==floors[1])
+followTick.fn();assert(lastFloor==floors[1])
+currentFloor=1;followTick.fn();currentFloor=2;followTick.fn();assert(lastFloor==floors[2])
+currentFloor=nil;followTick.fn();assert(lastFloor==floors[2])
+S.EstimatedCurrentFloor=function()return floors[1] end
+followTick.fn();assert(lastFloor==floors[1])
+S.EstimatedCurrentFloor=nil
+currentFloor=2;blocked=true;followTick.fn();assert(lastFloor==floors[1]);blocked=false
+followTick.fn();assert(lastFloor==floors[2])
+S.HideInstanceFloor(true)
+currentFloor=1
+assert(S.ShowInstanceFloor(36,"party","Deadmines") and lastFloor==floors[1])
+gameID=70;followTick.fn();assert(not S.InstanceFloorVisible())
+print("Automatic exact floor selection, estimate fallback, manual browse, saved view and lifecycle passed")

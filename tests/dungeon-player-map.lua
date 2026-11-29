@@ -82,3 +82,18 @@ C_Map.GetMapInfo=function()return nil end
 C_Map.GetMapArtLayerTextures=function()return {999} end
 assert(not S.ResolveFloorPositionMap(209,zf))
 print("Verified single-floor native-only fallback, global scope and mismatch refusal passed")
+
+current=70
+local multi=S.InstanceFloorData[70]
+C_Map.GetMapInfo=function()return {mapType=4} end
+C_Map.GetMapArtLayers=function()return {} end
+C_Map.GetMapArtLayerTextures=function()return nil end
+C_Map.GetBestMapForUnit=function()return multi[2].positionMap end
+C_Minimap.GetUiMapID=function()return nil end
+assert(S.IdentifyPositionFloor(70,multi)==2)
+C_Minimap.GetUiMapID=function()return multi[1].positionMap end
+assert(not S.IdentifyPositionFloor(70,multi))
+C_Map.GetBestMapForUnit=function()return nil end
+C_Minimap.GetUiMapID=function()return nil end
+assert(not S.IdentifyPositionFloor(70,multi))
+print("Unique current floor identity, conflicting IDs and missing IDs passed")
