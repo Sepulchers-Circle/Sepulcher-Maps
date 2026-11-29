@@ -199,8 +199,10 @@ Use the Sepulchers Circle guild crest for the organization and the separate cart
 ## Owner-approved release retention cleanup
 - Retire only the twelve verified published Maps alpha 17–28 packages by exact release ID and tag using the existing guarded release workflow. Preserve alpha 29–31, all existing companion releases, Git tags, commit history and the embedded bootstrap tag. Refresh the verified release index after retirement. Do not overwrite assets or bump either product version. Future deletions require explicit owner approval.
 
-## Automatic dungeon floor selection and remembered view (unreleased)
+## Automatic dungeon floor selection and remembered view (Alpha 32)
 - Owner reports dungeon references do not follow floor transitions or remember selection. While the own-dungeon reference is visible, check exact unique readable current map identity every 0.5s, or fresh uniquely registered experimental floor hint when available. No guesses for overlapping or unavailable floors; explicit wing browsing unchanged. Manual browsing remains until a different confirmed player floor is detected. Remember only one selected reference identity (instance + stable map/art key) locally in existing SavedVariables, not coordinates, movement or history; exact current identity overrides it when reopening. Cancel ticker when hidden; reset player/boss markers on floor change. No extra navigation sampling, native map writes, or combat estimation. Live verification and owner release approval required.
 
-## Independent party member display (unreleased)
+## Independent party member display (Alpha 32)
 - Owner requests party members on dungeon maps. Existing opt-in Dungeon party markers now independent of own readable position or self estimate. On an exact calibrated reference, use ordinary readable same-map party coordinates; when missing, request display-only native UnitPositionFrame party dots (client controls visibility). Native-only path does not query any unit coordinates. Visible connected party1–4 only, no duplicates, no extrapolation or party location estimation, no messaging or persistence, no bypass of icon suppression. Rotated affine floors support readable positions only. Keep toggle default off and existing floor-marker master. Live visibility remains client-dependent. Release requires owner approval.
+
+- Owner approved Alpha 32 publication. Combined feature CI passed (46309343483). Release CI gates publication; live floor transitions, remembered floor and native party visibility remain to be verified. Companion unchanged.

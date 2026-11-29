@@ -92,3 +92,6 @@ Successful estimate cooldown reduced to 0.5s (nominal 2s fix interval), 0.4s vis
 
 ## Release housekeeping — Alpha 17–28
 Owner approved retiring the twelve obsolete Maps alpha 17–28 release packages. The existing exact-ID retirement workflow retains alpha 29–31 and all companion releases, preserves Git tags and source history, and regenerates the verified release index. No version change. Completion requires successful workflow and verified live release list.
+
+## Maps Alpha 32 — automatic floor switching, remembered reference and party markers
+Follow verified floor identity or unambiguous fresh self-estimate floor hints, preserve manual browsing, and remember one selected reference identity locally. Party markers work independently of player positioning, with client-controlled native display fallback on calibrated axis-aligned floors. No party position estimation, communication, or saved coordinates. Combined feature CI passed (46309343483); owner approved publication gated on release CI. In-game validation remains required. Companion unchanged.
