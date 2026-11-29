@@ -61,34 +61,25 @@ publish("companion-v"+companion, Path("dist") / f"Sepulchers-Circle-Update-Compa
 # Already deleted IDs are no-ops; a newly created release is not targeted.
 def retire_legacy_releases():
     targets = {
-        461724707: "v0.1.3-alpha.9",
-        461723824: "v0.1.3-alpha.8",
-        461721948: "v0.1.3-alpha.7",
-        461719046: "v0.1.3-alpha.6",
-        461709995: "v0.1.3-alpha.5",
-        461707159: "v0.1.3-alpha.4",
-        461703044: "v0.1.3-alpha.3",
-        461701787: "v0.1.3-alpha.2",
-        461902804: "v0.1.3-alpha.16",
-        461890607: "v0.1.3-alpha.15",
-        461834535: "v0.1.3-alpha.14",
-        461757333: "v0.1.3-alpha.13",
-        461738446: "v0.1.3-alpha.12",
-        461730210: "v0.1.3-alpha.11",
-        461728353: "v0.1.3-alpha.10",
-        461699533: "v0.1.3-alpha.1",
-        461698359: "v0.1.2-alpha.3",
-        461696813: "v0.1.2-alpha.2",
-        461692312: "v0.1.2-alpha.1",
-        461688455: "v0.1.1-alpha.1",
-        461682012: "v0.1.0-alpha.5",
+        462424941: "v0.1.3-alpha.28",
+        462420427: "v0.1.3-alpha.27",
+        462413672: "v0.1.3-alpha.26",
+        462406953: "v0.1.3-alpha.25",
+        462394696: "v0.1.3-alpha.24",
+        462383514: "v0.1.3-alpha.23",
+        462376787: "v0.1.3-alpha.22",
+        462373210: "v0.1.3-alpha.21",
+        462365635: "v0.1.3-alpha.20",
+        462359110: "v0.1.3-alpha.19",
+        462348147: "v0.1.3-alpha.18",
+        462317867: "v0.1.3-alpha.17",
     }
     pages = json.loads(gh("api", "repos/{owner}/{repo}/releases?per_page=100", "--paginate", "--slurp"))
     releases = [r for page in pages for r in page]
     matches = [r for r in releases if r["id"] in targets]
     if not matches:
         return
-    required = {"v0.1.3-alpha.17", "v0.1.3-alpha.18", "v0.1.3-alpha.19", "v"+maps, "companion-v"+companion}
+    required = {"v0.1.3-alpha.29", "v0.1.3-alpha.30", "v0.1.3-alpha.31", "companion-v0.4.5", "companion-v0.4.4", "companion-v0.4.2", "companion-v0.4.1", "companion-v0.4.0", "v"+maps, "companion-v"+companion}
     if not required.issubset({r["tag_name"] for r in releases if not r["draft"]}):
         raise SystemExit("Retirement refused: retained releases missing")
     for r in matches:

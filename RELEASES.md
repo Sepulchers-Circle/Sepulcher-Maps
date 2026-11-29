@@ -89,3 +89,6 @@ Ease between accepted positions over 0.9 seconds at up to 30 visual updates/sec.
 
 ## Maps Alpha 31 — quicker updates and Warcraft-style arrow
 Successful estimate cooldown reduced to 0.5s (nominal 2s fix interval), 0.4s visual easing, observed interval diagnostics, blue-and-gold arrow with grey held art, and floor-projected readable facing. Facing unavailable means position-only marker; no inferred heading or live combat sampling. Combined feature CI passed (46277963493). Owner approved publication; release CI and live verification remain required. Companion unchanged.
+
+## Release housekeeping — Alpha 17–28
+Owner approved retiring the twelve obsolete Maps alpha 17–28 release packages. The existing exact-ID retirement workflow retains alpha 29–31 and all companion releases, preserves Git tags and source history, and regenerates the verified release index. No version change. Completion requires successful workflow and verified live release list.
