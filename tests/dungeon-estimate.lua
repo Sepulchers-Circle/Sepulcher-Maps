@@ -47,7 +47,13 @@ local u,v
 for i=1,6 do now=now+.25;u,v=S.EstimateDungeonPosition(209,floor) end
 assert(kind==nil and mutations==7 and u and math.abs(u-.8)<.001 and math.abs(v-.9)<.001)
 assert(S.DungeonEstimateStatus():find("map 80.0, 90.0",1,true) and S.DungeonEstimateStatus():find("accepted 6 readings",1,true))
-now=now+3;S.EstimateDungeonPosition(209,floor)
+local last=now;local prior=mutations
+now=now+.25;S.EstimateDungeonPosition(209,floor);assert(mutations==prior)
+now=now+.25;S.EstimateDungeonPosition(209,floor);assert(mutations==prior+1)
+for i=1,6 do now=now+.25;u,v=S.EstimateDungeonPosition(209,floor) end
+assert(u and kind==nil and now-last==2)
+assert(S.DungeonEstimateStatus():find("interval 2.00s",1,true))
+now=now+.5;S.EstimateDungeonPosition(209,floor)
 assert(kind==6)
 combat=true;local before=mutations
 local distanceCalls=0;local originalDistance=C_Navigation.GetDistance

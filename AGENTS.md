@@ -187,3 +187,6 @@ Use the Sepulchers Circle guild crest for the organization and the separate cart
 
 ## Smooth estimated marker motion (Alpha 30)
 - Owner reports Alpha 29 arrow works but moves in noticeable steps. Interpolate only between accepted estimated positions with a 0.9-second eased transition, capped at 30 visual updates/sec. No extrapolation, extra sampling, or combat animation. Large relocations and held transitions snap to the accepted fix. Stop callbacks on hide, floor change, or native tracking. Owner approved publication; CI and live validation required.
+
+## Faster estimated position updates (unreleased)
+- Alpha 30 owner reports animation works but estimates arrive slowly and do not track live during combat. Retain six-sample round, 0.25s polling and all validity/restore checks. Shorten successful round cooldown from 2s to 0.5s (nominal 2s fix interval for six samples); retain 2s cooldown after failed rounds. Report accepted-fix interval in /sm player. Shorten visual transition to 0.4s. More rounds mean more navigation requests during visible opt-in out-of-combat tracking; live responsiveness and UI impact must be tested. No live combat estimation, no new protected writes, no change to native display policy or last-known combat handling. Release requires owner approval.

@@ -235,7 +235,7 @@ local function animateEstimate(pin,c,x,y,held,wasHeld)
             if not S.Number(dt) or dt<=0 then return end
             state.elapsed=state.elapsed+dt
             state.drawElapsed=state.drawElapsed+dt
-            local u=math.min(1,state.elapsed/.9)
+            local u=math.min(1,state.elapsed/.4)
             if state.drawElapsed<1/30 and u<1 then return end
             state.drawElapsed=0
             local ease=u*u*(3-2*u)

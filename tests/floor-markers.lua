@@ -200,11 +200,11 @@ S.EstimateDungeonPosition=function()return .4,.65,.5 end
 tick.fn()
 assert(ep.point[4]==210 and ep.point[5]==-240 and ep.shown)
 local animate=assert(ep.scripts.OnUpdate)
-animate(ep,.45)
+animate(ep,.2)
 assert(math.abs(ep.point[4]-225)<.001 and math.abs(ep.point[5]+250)<.001)
 tick.fn()
 assert(ep.scripts.OnUpdate==animate)
-animate(ep,.45)
+animate(ep,.2)
 assert(math.abs(ep.point[4]-240)<.001 and math.abs(ep.point[5]+260)<.001 and not ep.scripts.OnUpdate)
 S.EstimateDungeonPosition=function()return .8,.8,.5 end
 tick.fn();assert(ep.point[4]==480 and ep.point[5]==-320 and not ep.scripts.OnUpdate)
