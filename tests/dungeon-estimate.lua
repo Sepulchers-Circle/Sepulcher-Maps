@@ -49,8 +49,22 @@ assert(kind==nil and mutations==7 and u and math.abs(u-.8)<.001 and math.abs(v-.
 assert(S.DungeonEstimateStatus():find("map 80.0, 90.0",1,true) and S.DungeonEstimateStatus():find("accepted 6 readings",1,true))
 now=now+3;S.EstimateDungeonPosition(209,floor)
 assert(kind==6)
-combat=true;local before=mutations;S.StopDungeonEstimate();assert(mutations==before)
-combat=false;S.StopDungeonEstimate();assert(kind==nil and mutations==before+1)
+combat=true;local before=mutations
+local distanceCalls=0;local originalDistance=C_Navigation.GetDistance
+C_Navigation.GetDistance=function()distanceCalls=distanceCalls+1;return originalDistance()end
+local hx,hy,_,held=S.EstimateDungeonPosition(209,floor)
+assert(held and math.abs(hx-.8)<.001 and math.abs(hy-.9)<.001 and mutations==before)
+now=now+20;hx,hy,_,held=S.EstimateDungeonPosition(209,floor)
+assert(held and mutations==before and distanceCalls==0)
+combat=false;hx,hy,_,held=S.EstimateDungeonPosition(209,floor)
+assert(held and kind==6 and mutations==before+2)
+for i=1,6 do now=now+.25;hx,hy,_,held=S.EstimateDungeonPosition(209,floor) end
+assert(not held and hx and kind==nil)
+-- Closing the map clears held fixes even in combat.
+combat=true;hx,hy,_,held=S.EstimateDungeonPosition(209,floor);assert(held)
+shown=false;assert(not S.EstimateDungeonPosition(209,floor))
+shown=true;assert(not S.EstimateDungeonPosition(209,floor))
+combat=false;S.StopDungeonEstimate()
 now=now+3;S.EstimateDungeonPosition(209,floor);assert(kind==6)
 kind,pt,pid=6,99,999
 before=mutations

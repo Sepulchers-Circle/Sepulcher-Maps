@@ -71,6 +71,13 @@ local function restore()
     end
     return true
 end
+local function pause()
+    if fix and (not fix.held or fix.untilTime) then
+        if clock()-fix.t<=4 then fix.held=true;fix.untilTime=nil else fix=nil end
+    end
+    if round then pending=round;round=nil end
+    restore()
+end
 function S.StopDungeonEstimate()
     fix=nil
     if round then pending=round;round=nil end
@@ -142,7 +149,7 @@ local function floorMatches(id,floor,n,w)
     if seen and count==1 and selected==floor then return S.EstimateFloorPoint(floor,n,w) end
 end
 local function wanted(id,floor)
-    if disabled or not S.db or S.db.experimentalDungeonEstimate~=true or not S.db.floorMarkers or locked() or id==3039 or not center(floor) then return false end
+    if disabled or not S.db or S.db.experimentalDungeonEstimate~=true or not S.db.floorMarkers or (S.ViewBlocked and S.ViewBlocked()) or id==3039 or not center(floor) then return false end
     if not S.map or not S.map:IsShown() or not S.InstanceFloorVisible() then return false end
     local actual,kind=S.CurrentInstance()
     if actual~=id or kind~="party" then return false end
@@ -186,6 +193,17 @@ local function finish(success)
 end
 function S.EstimateDungeonPosition(id,floor)
     if not wanted(id,floor) then S.StopDungeonEstimate();return end
+    if fix and (fix.id~=id or fix.floor~=floor) then fix=nil end
+    if locked() then
+        pause()
+        if fix and fix.held and not fix.untilTime then return fix.x,fix.y,fix.res,true end
+        return
+    end
+    if fix and fix.held and not fix.untilTime then
+        fix.untilTime=clock()+4
+        nextAt=0
+    end
+    if fix and fix.held and clock()>fix.untilTime then fix=nil end
     if pending and not restore() then return end
     if round and (round.id~=id or round.floor~=floor) then S.StopDungeonEstimate() end
     local now=clock()
@@ -212,14 +230,14 @@ function S.EstimateDungeonPosition(id,floor)
         round={id=id,floor=floor,anchors=list,n=n,w=w,saved=saved,i=1,readings={}}
         if not track(round) then disabled=true;finish(false) end
     end
-    if fix and fix.id==id and fix.floor==floor and now-fix.t<=4 then return fix.x,fix.y,fix.res end
+    if fix and fix.id==id and fix.floor==floor and (fix.held and now<=fix.untilTime or not fix.held and now-fix.t<=4) then return fix.x,fix.y,fix.res,fix.held==true end
 end
 function S.DungeonEstimateStatus()
     if disabled then return "stopped for session (failed measurement or tracking API)" end
     if pending then return "waiting for safe tracking restoration" end
     if not S.db or not S.db.experimentalDungeonEstimate then return "off (experimental opt-in)" end
     if round and not fix then return "sampling ordinary navigation distances" end
-    if fix then return ("fix %.1fs old; map %.1f, %.1f; residual %.2f yd"):format(math.max(0,clock()-fix.t),fix.x*100,fix.y*100,fix.res).."; "..lastResult end
+    if fix then return (fix.held and "last known (paused); " or "")..("fix %.1fs old; map %.1f, %.1f; residual %.2f yd"):format(math.max(0,clock()-fix.t),fix.x*100,fix.y*100,fix.res).."; "..lastResult end
     return "waiting / unavailable; "..lastResult
 end
 function S.InitDungeonEstimate()
@@ -228,7 +246,11 @@ function S.InitDungeonEstimate()
     frame:RegisterEvent("PLAYER_REGEN_ENABLED")
     frame:RegisterEvent("PLAYER_LEAVING_WORLD")
     frame:SetScript("OnEvent",function(_,event)
-        if event=="PLAYER_REGEN_ENABLED" then restore()
+        if event=="PLAYER_REGEN_ENABLED" then
+            restore()
+            if fix and fix.held then fix.untilTime=clock()+4 end
+            nextAt=0
+        elseif event=="PLAYER_REGEN_DISABLED" then pause()
         else S.StopDungeonEstimate() end
     end)
 end

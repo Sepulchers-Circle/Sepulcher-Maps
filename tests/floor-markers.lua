@@ -192,6 +192,10 @@ assert(status.text:find("35.0, 60.0",1,true))
 S.EstimateDungeonPosition=function()return .4,.65,.5 end
 tick.fn()
 assert(ep.point[4]==240 and ep.point[5]==-260 and ep.shown)
+S.EstimateDungeonPosition=function()return .4,.65,.5,true end
+tick.fn();assert(ep.shown and ep.held and ep.estimateText.text=="LAST" and status.text:find("tracking paused",1,true))
+S.EstimateDungeonPosition=function()return .4,.65,.5,false end
+tick.fn();assert(ep.shown and not ep.held and ep.estimateText.text=="YOU")
 S.ResolveFloorPositionMap=function()return 2548,{0,0,1,1},4,false end
 S.EstimateDungeonPosition=function()end
 player=p;tick.fn()

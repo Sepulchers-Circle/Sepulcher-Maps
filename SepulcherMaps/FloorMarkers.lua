@@ -66,7 +66,7 @@ function S.ProjectFloorMarker(c,x,y)
 end
 local function hide(pin)
     if GameTooltip and GameTooltip:IsOwned(pin) then GameTooltip:Hide() end
-    pin:Hide(); pin.unit=nil; pin.estimated=nil
+    pin:Hide(); pin.unit=nil; pin.estimated=nil; pin.held=nil
 end
 local function hideNative()
     if nativePin then nativePin:Hide() end
@@ -151,7 +151,7 @@ local function acquire(c,unit)
     pin:SetScript("OnEnter",function(self)
         if S.ViewBlocked() or not self.unit then return end
         if self.estimated then
-            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Approximate position"); GameTooltip:AddLine("Experimental navigation estimate",.9,.8,.5); GameTooltip:Show(); return
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Approximate position"); GameTooltip:AddLine(self.held and "Last known position; updates paused" or "Experimental navigation estimate",.9,.8,.5); GameTooltip:Show(); return
         end
         local name=call(UnitName,self.unit)
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
@@ -167,7 +167,7 @@ local function place(c,unit,x,y)
     local w,h=c.paper:GetSize()
     if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
     local pin=acquire(c,unit)
-    pin.unit=unit; pin.estimated=nil
+    pin.unit=unit; pin.estimated=nil; pin.held=nil
     if pin.estimateCore then
         pin.estimateCore:Hide(); pin.estimateBorder:Hide(); pin.estimateText:Hide()
         pin.icon:Show()
@@ -199,13 +199,13 @@ local function place(c,unit,x,y)
 end
 local function estimated(c)
     if not S.EstimateDungeonPosition then return false end
-    local x,y=S.EstimateDungeonPosition(c.gameID,c.floor)
+    local x,y,_,held=S.EstimateDungeonPosition(c.gameID,c.floor)
     if not S.Point(x,y) then return false end
     local w,h=c.paper:GetSize()
     if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
     hideNative()
     for unit,other in pairs(pool) do if unit~="player" then hide(other) end end
-    local pin=acquire(c,"player");pin.unit="player";pin.estimated=true
+    local pin=acquire(c,"player");pin.unit="player";pin.estimated=true;pin.held=held==true
     pin:SetFrameLevel(c.paper:GetFrameLevel()+8)
     pin:ClearAllPoints();pin:SetPoint("CENTER",c.paper,"TOPLEFT",x*w,-y*h)
     -- Asset-independent marker, distinct from the map's gold entrance art.
@@ -223,9 +223,16 @@ local function estimated(c)
         text:SetShadowColor(0,0,0,1);text:SetShadowOffset(1,-1)
         pin.estimateBorder,pin.estimateCore,pin.estimateText=border,core,text
     end
+    if held then
+        pin.estimateCore:SetColorTexture(.35,.42,.46,1)
+        pin.estimateText:SetText("LAST");pin.estimateText:SetTextColor(.75,.8,.85)
+    else
+        pin.estimateCore:SetColorTexture(.2,.95,1,1)
+        pin.estimateText:SetText("YOU");pin.estimateText:SetTextColor(.3,1,1)
+    end
     pin.icon:Hide();pin.estimateBorder:Show();pin.estimateCore:Show();pin.estimateText:Show()
     pin:Show()
-    label(c,("approximate position (%.1f, %.1f)"):format(x*100,y*100))
+    label(c,((held and "last known (tracking paused)" or "approximate position").." (%.1f, %.1f)"):format(x*100,y*100))
     return true
 end
 function S.RefreshFloorMarkers()
