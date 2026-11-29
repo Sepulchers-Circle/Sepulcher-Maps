@@ -56,3 +56,6 @@ Owner approved removal of the 21 published Maps alpha releases older than v0.1.3
 
 ## Maps Alpha 20 — combat presentation and illustration priority
 Full available illustrations open by default, with calibrated Navigation and Reference modes available. Addon-owned dungeon views, static markers, floor navigation and waypoint markers remain available in combat; protected native window changes and walking route providers remain guarded. Uncalibrated artwork does not show live player markers. Feature CI passed; release CI and in-game combat verification remain required. Companion unchanged.
+
+## Maps Alpha 21 — automatic dungeon tracking
+Illustrated maps automatically start tracking on a calibrated native-reference inset where available, with an optional full-size Reference view. No Navigation mode or diagnostic command is required. Unregistered paintings are not used as positional geometry. Feature CI passed; release CI and in-game player-arrow visibility remain to be verified. Companion unchanged.
