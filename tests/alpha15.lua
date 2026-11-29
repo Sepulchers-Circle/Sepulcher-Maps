@@ -4,6 +4,9 @@ local frames={}
 local function widget()
     local f={shown=false}
     for _,k in ipairs({'RegisterEvent','SetScript','EnableMouse','RegisterForClicks','SetPropagateMouseMotion','SetPropagateMouseClicks','SetAlpha','SetScale','ClearAllPoints','SetTexture','SetText','SetPoint','SetSize','SetVertexColor','SetAllPoints','SetColorTexture','SetThickness','HookScript'}) do f[k]=function()end end
+    function f:SetPoint(...) self.point={...} end
+    function f:SetSize(w,h) self.width,self.height=w,h end
+    function f:SetTexCoord(...) self.coords={...} end
     function f:SetFrameLevel(v) self.level=v end
     function f:GetFrameLevel() return self.level or 1 end
     function f:Show() self.shown=true end
@@ -28,7 +31,8 @@ assert(#S.FlightReferenceNodes==69)
 local canvas=widget();local map=widget();map:Show()
 function map:GetMapID()return 42 end
 function map:GetCanvas()return canvas end
-function map:GetCanvasScale()return 1 end
+local zoom=1
+function map:GetCanvasScale()return zoom end
 function map:GetPinFrameLevelsManager()return {GetValidFrameLevel=function(_,k)return ({PIN_FRAME_LEVEL_FOG_OF_WAR=2005,PIN_FRAME_LEVEL_MAP_HIGHLIGHT=2007,PIN_FRAME_LEVEL_DUNGEON_ENTRANCE=2010,PIN_FRAME_LEVEL_WAYPOINT_LOCATION=2040})[k] end}end
 assert(S.MapPinLevel(map,'PIN_FRAME_LEVEL_MAP_HIGHLIGHT')==2007)
 assert(S.MapPinLevel(map,'PIN_FRAME_LEVEL_DUNGEON_ENTRANCE')==2010)
@@ -42,6 +46,17 @@ local native={poiInfo={nodeID=3},IsShown=function()return true end}
 function map:EnumeratePinsByTemplate(template) if template=='FlightPointPinTemplate' then return next,{[native]=true},nil end;return function()end end
 C_TaxiMap={GetTaxiNodesForMap=function()return {{nodeID=1,name='Native API node',position=CreateVector2D(.3,.4),faction=2,isUndiscovered=false,atlasName='TaxiNode_Alliance'}}end}
 S.RefreshTravelPins(true);assert(#frames==1 and frames[1].shown and frames[1].group.items[1].title=='Native API node')
+local pin=frames[1]
+assert(pin.ring.width==36 and pin.ring.height==36 and pin.icon.width==29 and pin.icon.height==29)
+for _,tex in ipairs({pin.ring,pin.icon}) do
+    assert(tex.point[1]=='CENTER' and tex.point[2]==pin and tex.point[3]=='CENTER' and tex.point[4]==nil)
+end
+local uv=pin.ring.coords
+assert(uv[1]==1/32 and uv[2]==31/32 and uv[3]==1/32 and uv[4]==31/32)
+local px,py=pin.point[4],pin.point[5]
+zoom=2; S.RefreshTravelPins()
+assert(pin.ring.width==18 and pin.icon.width==14.5 and pin.point[4]==px and pin.point[5]==py)
+zoom=1; S.RefreshTravelPins()
 C_TaxiMap.GetTaxiNodesForMap=function()return {}end;S.RefreshTravelPins(true);assert(frames[1].group.items[1].title=='Fallback')
 local group={x=.3,y=.4,items={{x=.3,y=.4,dungeons={{70,'Dungeon',false}}}}}
 local choices=S.TravelMapChoices(group,1000,600,44,{{linkedUiMapID=43,name='City',position=CreateVector2D(.31,.4)}},42)
@@ -51,6 +66,6 @@ local selected
 function map:SetMapID(id) selected=id end
 MenuUtil={CreateContextMenu=function(owner,build)build(owner,{CreateTitle=function()end,CreateButton=function(_,name,cb)if name=='City — map' then cb() end end})end}
 S.OpenTravelGroup(group,{});assert(selected==43)
-local x,y,size,icon,font=S.TravelPinGeometry(1000,600,2,.25,.75);assert(x==250 and y==-450 and size==21 and icon==14 and font==.5)
+local x,y,size,icon,font,ring=S.TravelPinGeometry(1000,600,2,.25,.75);assert(x==250 and y==-450 and size==21 and icon==14.5 and font==.5 and ring==18)
 S.db.flightPins=false;S.RefreshTravelPins(true);assert(not frames[1].shown)
 print('Alpha 15 global managed levels, native flight deduplication, static fallback, faction/class filter, city choices, zoom geometry and toggle passed')

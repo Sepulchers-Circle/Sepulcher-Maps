@@ -1,6 +1,9 @@
 local _, S = ...
 local pins, records = {}, {}
 local cachedMap, cachedSettings
+local PIN_SIZE, ICON_SIZE, RING_SIZE, CLUSTER_SPACING = 42, 29, 36, 40
+-- TravelRing.tga is 32x32 with a one-pixel transparent border on each side.
+local RING_INSET = 1/32
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
 local function invoke(fn,...)
     if type(fn)~="function" then return end
@@ -355,13 +358,13 @@ function S.GroupTravelRecords(items,w,h,spacing)
 end
 function S.TravelPinGeometry(w,h,z,x,y)
     if not S.Number(w) or not S.Number(h) or not S.Number(z) or w<=0 or h<=0 or z<=0 or not S.Point(x,y) then return end
-    return w*x,-h*y,42/z,28/z,1/z
+    return w*x,-h*y,PIN_SIZE/z,ICON_SIZE/z,1/z,RING_SIZE/z
 end
 local function acquire(index)
     if pins[index] then return pins[index] end
     local canvas=S.map:GetCanvas()
     local pin=CreateFrame("Button",nil,canvas)
-    pin:SetSize(42,42); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
+    pin:SetSize(PIN_SIZE,PIN_SIZE); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
     pin:EnableMouse(true)
     pin:RegisterForClicks("LeftButtonUp")
     pin:SetScript("OnClick",function(self,button)
@@ -371,8 +374,8 @@ local function acquire(index)
         end
     end)
     if pin.SetPropagateMouseMotion then pin:SetPropagateMouseMotion(true) end
-    local bg=pin:CreateTexture(nil,"BACKGROUND"); bg:SetPoint("CENTER",pin,"CENTER"); bg:SetTexture("Interface\\AddOns\\SepulcherMaps\\TravelRing.tga"); bg:SetAlpha(1); pin.ring=bg
-    local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER",pin,"CENTER"); tex:SetSize(28,28); pin.icon=tex
+    local bg=pin:CreateTexture(nil,"BACKGROUND"); bg:SetPoint("CENTER",pin,"CENTER"); bg:SetTexture("Interface\\AddOns\\SepulcherMaps\\TravelRing.tga"); bg:SetTexCoord(RING_INSET,1-RING_INSET,RING_INSET,1-RING_INSET); bg:SetSize(RING_SIZE,RING_SIZE); bg:SetAlpha(1); pin.ring=bg
+    local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER",pin,"CENTER"); tex:SetSize(ICON_SIZE,ICON_SIZE); pin.icon=tex
     local letter=pin:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); letter:SetPoint("CENTER"); pin.letter=letter
     pin:SetScript("OnEnter",function(self)
         if S.Blocked() or not self.group then return end
@@ -395,7 +398,7 @@ local function paint()
     local canvas=m:GetCanvas(); local z=m:GetCanvasScale()
     local w,h=canvas:GetSize()
     if not S.Number(z) or z<=0 or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then S.HideTravelPins(); return end
-    local groups=S.GroupTravelRecords(records,w*z,h*z,44)
+    local groups=S.GroupTravelRecords(records,w*z,h*z,CLUSTER_SPACING)
     local id=m:GetMapID()
     local links=C_Map and invoke(C_Map.GetMapLinksForMap,id)
     for i,g in ipairs(groups) do
@@ -415,8 +418,8 @@ local function paint()
             if ok and result~=false and (not pin.icon.GetAtlas or invoke(pin.icon.GetAtlas,pin.icon)==atlas) then pin.icon:Show(); rendered=true end
         end
         if not rendered then pin.letter:SetText(kind=="cluster" and tostring(#g.items) or fallback[kind]); pin.letter:Show() end
-        local x,y,size,iconSize,fontScale=S.TravelPinGeometry(w,h,z,g.x,g.y)
-        pin:SetScale(1); pin:SetSize(size,size); pin.ring:SetSize(38/z,38/z)
+        local x,y,size,iconSize,fontScale,ringSize=S.TravelPinGeometry(w,h,z,g.x,g.y)
+        pin:SetScale(1); pin:SetSize(size,size); pin.ring:SetSize(ringSize,ringSize)
         if S.MapPinLevel then
             local level=S.MapPinLevel(m,"PIN_FRAME_LEVEL_DUNGEON_ENTRANCE")
             if #S.TravelDungeonChoices(g)>0 and MenuUtil and #S.TravelMapChoices(g,w*z,h*z,44,links,id)>0 then
