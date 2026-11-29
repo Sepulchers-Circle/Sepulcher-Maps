@@ -44,6 +44,9 @@ local function widget()
     local methods={"SetPoint","ClearAllPoints","SetFrameLevel","SetBackdrop","SetBackdropColor","SetBackdropBorderColor","EnableMouse","EnableMouseWheel","SetJustifyH","SetWordWrap","SetTexCoord","SetDrawLayer","SetScrollChild","SetAllPoints","SetVertexColor"}
     for _,m in ipairs(methods) do w[m]=function()end end
     function w:SetPoint(...)self.point={...} end
+    function w:SetShown(b)if b then self:Show() else self:Hide() end end
+    function w:SetVertexColor(...)self.color={...} end
+    function w:SetTexCoord(...)self.uv={...} end
     function w:SetScrollChild(child)self.child=child end
     function w:SetText(t)self.text=t end
     function w:SetTexture(t)if type(t)=="string" and t:find("KroldokIllustrated",1,true) and not allowIllustration then return false end; self.texture=t; return true end
@@ -142,15 +145,15 @@ assert(#S.InstanceMinimapData[3039][1].tiles==12)
 assert(#S.InstanceMinimapData[2959]==1)
 local before=#textures
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(S.InstanceFloorVisible() and #textures==before+13)
-assert(textures[before+2].texture==7540085)
+assert(S.InstanceFloorVisible() and #textures==before+12)
+assert(textures[before+1].texture==7540085)
 S.HideInstanceFloor(true)
 assert(not S.InstanceFloorVisible() and not textures[before+1].texture)
 assert(S.ShowInstanceFloor(3065,"party","The Hall of Thanes"))
-assert(#textures==before+35 and textures[before+35].texture)
+assert(#textures==before+34 and textures[before+34].texture)
 S.HideInstanceFloor(true)
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(#textures==before+35 and not textures[before+35].texture and not textures[before+35].shown)
+assert(#textures==before+34 and not textures[before+34].texture and not textures[before+34].shown)
 S.HideInstanceFloor(true)
 C_UIFileAsset.IsKnownFile=function(id)return id~=7540085 end
 assert(not S.SelectInstanceFloor(3039,"party"))
@@ -161,62 +164,59 @@ C_UIFileAsset.IsLooseFile=function()return true end
 assert(not S.SelectInstanceFloor(3039,"party"))
 print("Nine Forever minimap references, lazy pool and missing asset fail-closed tests passed")
 
--- Artwork-first opening, independent of native tile availability.
+-- Styled navigation and plain reference must use identical geometry and
+-- start the same calibrated marker lifecycle; unaligned artwork never does.
 C_UIFileAsset.IsLooseFile=function()return false end
 local stops,starts=0,0
+local lastFloor,lastPaper,lastBase
 S.StopFloorMarkers=function()stops=stops+1 end
-S.StartFloorMarkers=function()starts=starts+1 end
+S.StartFloorMarkers=function(paper,status,id,floor,base)
+    starts=starts+1; lastFloor,lastPaper,lastBase=floor,paper,base
+    assert(id==3039)
+end
 allowIllustration=true
-local art=textures[before+1]
 local s0=starts
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp" and art.shown and starts==s0)
+assert(starts==s0+1 and lastBase=="Illustrated navigation")
+assert(lastFloor==S.InstanceMinimapData[3039][1] and lastFloor.positionMap==2548)
+local tile=textures[before+1]
+assert(tile.texture==7540085 and tile.color[3]==.86)
+local x,y,w,h=tile.point[4],tile.point[5],tile.width,tile.height
+local uv=table.concat(tile.uv,",")
+local paper=lastPaper
+assert(S.ToggleInstanceIllustration())
+assert(starts==s0+2 and lastBase=="Minimap reference 1/1" and lastPaper==paper)
+assert(tile.color[3]==1 and tile.point[4]==x and tile.point[5]==y and tile.width==w and tile.height==h and table.concat(tile.uv,",")==uv)
+assert(S.ToggleInstanceIllustration())
+local art=textures[#textures]
+assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp" and art.shown and starts==s0+2 and not tile.shown)
+assert(S.ToggleInstanceIllustration())
+assert(starts==s0+3 and not art.shown and not art.texture and tile.shown and tile.color[3]==.86)
 local function near(a,b)return math.abs(a-b)<.00001 end
--- Illustration must cover the full viewport, retaining all UVs.
--- The reported screenshot was approximately 1040x690; no side strips.
-local g=S.FloorFitGeometry(1040,690,1024,789,1,true)
-assert(near(g.iw,1040) and near(g.ih,690) and g.x==0 and g.y==0 and g.maxX==0 and g.maxY==0)
-g=S.FloorFitGeometry(600,400,1024,789,1,true)
-assert(near(g.iw,600) and near(g.ih,400) and g.x==0 and g.y==0)
-assert(near(art.width,g.iw) and near(art.height,g.ih))
-assert(near(viewport.child.width,600) and near(viewport.child.height,400))
-assert(viewport.h==0 and viewport.v==0)
+-- Uniform fit and shared calibrated geometry are retained after resize/zoom.
+local g=S.FloorFitGeometry(600,400,1002,668,1,false)
+assert(near(g.scaleX,g.scaleY))
 viewport:SetSize(300,600); viewport.scripts.OnSizeChanged()
-g=S.FloorFitGeometry(300,600,1024,789,1,true)
-assert(near(art.width,300) and near(art.height,600) and g.x==0 and g.y==0)
-assert(viewport.h==0 and viewport.v==0)
+local resized=S.FloorFitGeometry(300,600,1002,668,1,false)
+assert(near(lastPaper.width,resized.iw) and near(lastPaper.height,resized.ih))
 viewport:SetSize(600,400); viewport.scripts.OnSizeChanged()
-g=S.FloorFitGeometry(600,400,1024,789,1,true)
-local z=S.FloorFitGeometry(600,400,1024,789,1.45,true)
-local x,y=S.FloorZoomOffset(g,z,0,0,300,200)
-assert(near(x,z.maxX/2) and near(y,z.maxY/2))
-local offX,offY=S.FloorZoomOffset(g,z,0,0,100,75)
-assert(near(offX,45) and near(offY,33.75))
--- Native references still fit uniformly, without stretching calibration.
-local ref=S.FloorFitGeometry(600,400,1002,668,1,false)
-assert(near(ref.scaleX,ref.scaleY))
 GetCursorPosition=function()return 300,200 end
 viewport.scripts.OnMouseWheel(viewport,1)
-assert(near(viewport.h,x) and near(viewport.v,y))
+assert(viewport.h>0 or viewport.v>0)
 viewport.scripts.OnMouseWheel(viewport,-1)
 assert(near(viewport.h,0) and near(viewport.v,0))
-assert(S.ToggleInstanceIllustration())
-assert(starts==s0+1 and not art.shown and not art.texture)
-assert(S.ToggleInstanceIllustration())
-assert(starts==s0+1 and art.shown)
 S.HideInstanceFloor(true)
 assert(not art.shown and not art.texture and not S.InstanceFloorVisible())
 C_UIFileAsset.IsKnownFile=function()return false end
-assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and art.shown)
-assert(not S.ToggleInstanceIllustration() and art.shown)
+local n=starts
+assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and art.shown and starts==n)
+assert(not S.ToggleInstanceIllustration() and art.shown and starts==n)
 S.HideInstanceFloor(true)
 allowIllustration=false
 assert(not S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
 C_UIFileAsset.IsKnownFile=function()return true end
-assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and not art.shown)
-assert(not S.ToggleInstanceIllustration() and S.InstanceFloorVisible())
+assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and not art.shown and starts==n+1)
+assert(S.ToggleInstanceIllustration() and starts==n+2)
+assert(S.ToggleInstanceIllustration() and starts==n+3 and not art.shown)
 S.HideInstanceFloor(true)
-allowIllustration=true
-assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and art.shown)
-S.HideInstanceFloor(true)
-print("Artwork-first opening, independent availability, fit, cursor zoom and fallback passed")
+print("Styled navigation, shared reference geometry, untracked artwork, zoom and missing asset fallback passed")

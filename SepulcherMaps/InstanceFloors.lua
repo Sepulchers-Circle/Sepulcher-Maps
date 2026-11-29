@@ -2,7 +2,8 @@ local _, S = ...
 local panel, viewport, scrollChild, paper, title, status, prev, nextFloor, close, tiles
 local floorList, floorIndex, mapName, instanceID
 local fitScale, zoom, drag, geometry
-local illustration, illustrationButton, illustrated
+local illustration, illustrationButton, illustrated, styled
+local styleBorder
 local toolbarLevel
 local function showPanel()
     panel:Show()
@@ -71,7 +72,8 @@ function S.HideInstanceFloor(silent)
     if S.StopFloorMarkers then S.StopFloorMarkers() end
     panel:Hide()
     restoreToolbar()
-    illustrated=false
+    illustrated,styled=false,false
+    if styleBorder then styleBorder:Hide() end
     if illustration then illustration:Hide(); illustration:SetTexture(nil) end
     for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
     floorList,floorIndex,mapName,instanceID=nil,nil,nil,nil
@@ -153,24 +155,29 @@ local function showIllustration(index)
     stopDrag()
     if S.StopFloorMarkers then S.StopFloorMarkers() end
     for _,t in ipairs(tiles) do t:Hide(); t:SetTexture(nil) end
-    illustrated=true; floorIndex=index
+    illustrated,styled=true,false; floorIndex=index
+    if styleBorder then styleBorder:Hide() end
     title:SetText(mapName)
-    illustrationButton:SetText("Reference"); illustrationButton:Show()
+    illustrationButton:SetText("Illustration"); illustrationButton:Show()
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
-    status:SetText("Illustrated map · Reference for native player arrow")
+    status:SetText("Artwork only · no positional alignment")
     illustration:Show(); showPanel(); layout(true)
     return true
 end
-showFloor=function(index,referenceOnly)
+showFloor=function(index,mode)
     if S.Blocked() or not floorList or not floorList[index] then return false end
-    if not referenceOnly and showIllustration(index) then return true end
+    local canStyle=instanceID==3039 and index==1
+    mode=mode or (canStyle and "styled" or "reference")
+    if mode=="artwork" then return canStyle and showIllustration(index) or false end
     if not S.NativeFloorAvailable(floorList[index]) then
-        if status then status:SetText("This floor's artwork is unavailable in this client.") end
+        if mode=="styled" and not S.InstanceFloorVisible() and canStyle then return showIllustration(index) end
+        if status and not S.InstanceFloorVisible() then status:SetText("This floor's artwork is unavailable in this client.") end
         return false
     end
     stopDrag()
-    illustrated=false
+    illustrated,styled=false,canStyle and mode=="styled"
+    if styleBorder then styleBorder:SetShown(styled) end
     if illustration then illustration:Hide(); illustration:SetTexture(nil) end
     local floor=floorList[index]
     local list=floor.tiles or floor
@@ -190,17 +197,19 @@ showFloor=function(index,referenceOnly)
                 if ok then ok=pcall(t.SetDrawLayer,t,"ARTWORK",0) end
             end
             if not ok then S.HideInstanceFloor(); return false end
+            -- Color-only treatment: identical native UVs, positions and dimensions.
+            if styled then t:SetVertexColor(1,.96,.86) else t:SetVertexColor(1,1,1) end
             t:Show()
         end
     end
     floorIndex=index
-    title:SetText(mapName)
+    title:SetText(styled and (mapName.."  ·  N ↑") or mapName)
     if illustrationButton then
-        illustrationButton:SetText("Illustration")
+        illustrationButton:SetText(styled and "Reference" or "Artwork")
         if instanceID==3039 then illustrationButton:Show() else illustrationButton:Hide() end
     end
     if S.StopFloorMarkers then S.StopFloorMarkers() end
-    local base=(floor.tiles and "Minimap reference %d/%d" or "Reference map %d/%d"):format(index,#floorList)
+    local base=styled and "Illustrated navigation" or (floor.tiles and "Minimap reference %d/%d" or "Reference map %d/%d"):format(index,#floorList)
     status:SetText(base.." · positions unavailable")
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
@@ -208,20 +217,20 @@ showFloor=function(index,referenceOnly)
     if S.StartFloorMarkers then S.StartFloorMarkers(paper,status,instanceID,floor,base) end
     return true
 end
--- The generated illustration is a visual reference, not a calibrated
--- replacement. No live markers or position reads while it is displayed.
+-- Styled navigation uses the exact native tile layout. The original
+-- painting remains a separate, explicitly untracked artwork view.
 function S.ToggleInstanceIllustration()
     if S.Blocked() or not S.InstanceFloorVisible() or instanceID~=3039 or not floorIndex then return false end
-    if illustrated then return showFloor(floorIndex,true) end
-    if showIllustration(floorIndex) then return true end
-    S.Print("Krol'dok illustration unavailable; keeping native reference.")
-    return false
+    if illustrated then return showFloor(floorIndex,"styled") end
+    if styled then return showFloor(floorIndex,"reference") end
+    if showFloor(floorIndex,"artwork") then return true end
+    return showFloor(floorIndex,"styled")
 end
 function S.ShowInstanceFloor(gameID,kind,name)
     if S.Blocked() or not S.map:IsShown() or not S.db.instanceFloors then return false end
     local floors
     if S.HasInstanceIllustration(gameID,kind) then
-        -- Illustration is independent of availability of native tiles.
+        -- Prefer exact native tiles; the untracked artwork is a last-resort fallback.
         floors=S.InstanceMinimapData and S.InstanceMinimapData[gameID]
     else floors=S.SelectInstanceFloor(gameID,kind) end
     if not floors then return false end
@@ -261,6 +270,15 @@ function S.InitInstanceFloors()
     scrollChild=CreateFrame("Frame",nil,viewport); scrollChild:SetSize(1,1)
     viewport:SetScrollChild(scrollChild)
     paper=CreateFrame("Frame",nil,scrollChild); paper:SetSize(1,1)
+    -- Cosmetic border anchored to the paper, not a second map projection.
+    -- The native marker renderer sits above this frame and the tile art.
+    styleBorder=CreateFrame("Frame",nil,paper,"BackdropTemplate")
+    styleBorder:SetAllPoints(paper)
+    styleBorder:SetFrameLevel(paper:GetFrameLevel()+1)
+    styleBorder:EnableMouse(false)
+    styleBorder:SetBackdrop({edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=12})
+    styleBorder:SetBackdropBorderColor(.83,.65,.30,.95)
+    styleBorder:Hide()
     tiles={}
     -- Overlay compact controls above the scroll child; do not reduce the
     -- image area to make room for them. Keep the existing toolbar clear.

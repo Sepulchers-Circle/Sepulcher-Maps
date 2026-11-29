@@ -275,7 +275,7 @@ function S.PlayerMarkerDiagnostic()
         local inside=cal and x and S.ProjectFloorMarker(cal,x,y)
         lines[#lines+1]="Riverglades player position: "..(x and "readable" or "unavailable").."; native reference calibration: "..(cal and "valid" or "unavailable").."; within reference: "..(inside and "yes" or "not confirmed").."."
         lines[#lines+1]="Native arrow uses Classic texture; rendering must be visually confirmed."
-        lines[#lines+1]="Illustration has no verified positional alignment."
+        lines[#lines+1]="Illustrated navigation uses native reference geometry; Artwork-only mode has no positional alignment."
     end
     return table.concat(lines,"\n")
 end
