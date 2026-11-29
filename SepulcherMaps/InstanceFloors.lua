@@ -4,6 +4,7 @@ local floorList, floorIndex, mapName, instanceID
 local fitScale, zoom, drag, geometry
 local illustration, illustrationButton, illustrated, styled
 local styleBorder
+local inset, insetPaper, insetTiles, insetFloor
 local toolbarLevel
 local function showPanel()
     panel:Show()
@@ -61,6 +62,11 @@ end
 function S.InstanceFloorVisible()
     return panel and panel:IsShown()
 end
+local function hideInset()
+    if inset then inset:Hide() end
+    if insetTiles then for _,t in ipairs(insetTiles) do t:Hide(); t:SetTexture(nil) end end
+    insetFloor=nil
+end
 local function stopDrag()
     drag=nil
     if viewport then viewport:SetScript("OnUpdate",nil) end
@@ -70,6 +76,7 @@ function S.HideInstanceFloor(silent)
     local was=panel:IsShown()
     stopDrag()
     if S.StopFloorMarkers then S.StopFloorMarkers() end
+    hideInset()
     panel:Hide()
     restoreToolbar()
     illustrated,styled=false,false
@@ -101,6 +108,53 @@ local function scrollTo(x,y)
     if not geometry then return end
     viewport:SetHorizontalScroll(clamp(x,0,geometry.maxX))
     viewport:SetVerticalScroll(clamp(y,0,geometry.maxY))
+end
+-- The inset is an independently calibrated native reference, not an overlay
+-- projected onto the unregistered painting. Its geometry is aspect-preserving.
+local function layoutInset()
+    if not insetFloor or not inset then return end
+    local w,h=viewport:GetSize()
+    if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return end
+    local iw=math.min(300,w*.42,h*.55*W/H)
+    local ih=iw*H/W
+    if iw<=0 or ih<=0 then return end
+    inset:SetSize(iw+8,ih+24)
+    insetPaper:SetSize(iw,ih)
+    local s=iw/W
+    for i,r in ipairs(insetFloor.tiles) do
+        local t=insetTiles[i]
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT",insetPaper,"TOPLEFT",r[2]*s,-r[3]*s)
+        t:SetSize(r[4]*s,r[5]*s)
+    end
+end
+local function showInset(floor)
+    hideInset()
+    if not floor.tiles or not S.NativeFloorAvailable(floor) then return false end
+    if not inset then
+        inset=CreateFrame("Frame",nil,panel,"BackdropTemplate")
+        inset:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-8,-36)
+        inset:SetFrameLevel(viewport:GetFrameLevel()+12)
+        inset:EnableMouse(false)
+        inset:SetBackdrop({bgFile="Interface\\\\Buttons\\\\WHITE8X8",edgeFile="Interface\\\\Tooltips\\\\UI-Tooltip-Border",edgeSize=10})
+        inset:SetBackdropColor(.10,.075,.045,.97); inset:SetBackdropBorderColor(.83,.65,.30,1)
+        local heading=inset:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+        heading:SetPoint("TOP",inset,"TOP",0,-5); heading:SetText("Live position · reference")
+        insetPaper=CreateFrame("Frame",nil,inset)
+        insetPaper:SetPoint("TOPLEFT",inset,"TOPLEFT",4,-20)
+        insetPaper:EnableMouse(false)
+        insetTiles={}
+    end
+    for i,r in ipairs(floor.tiles) do
+        local t=insetTiles[i]
+        if not t then t=insetPaper:CreateTexture(nil,"ARTWORK"); insetTiles[i]=t end
+        local ok,result=pcall(t.SetTexture,t,r[1])
+        if not ok or not safe(result) or result==false then hideInset(); return false end
+        if not pcall(t.SetTexCoord,t,unpack(r,6,13)) or not pcall(t.SetDrawLayer,t,"ARTWORK",r[14]) then hideInset(); return false end
+        t:Show()
+    end
+    insetFloor=floor
+    layoutInset(); inset:Show()
+    return true
 end
 local function layout(reset)
     if not S.InstanceFloorVisible() or S.ViewBlocked() then return end
@@ -139,7 +193,8 @@ local function layout(reset)
     end
     if viewport.UpdateScrollChildRect then viewport:UpdateScrollChildRect() end
     if reset then scrollTo(0,0) else scrollTo(viewport:GetHorizontalScroll(),viewport:GetVerticalScroll()) end
-    if not illustrated and S.RefreshFloorMarkers then S.RefreshFloorMarkers() end
+    if illustrated then layoutInset() end
+    if S.RefreshFloorMarkers then S.RefreshFloorMarkers() end
 end
 local showFloor
 local function showIllustration(index)
@@ -158,11 +213,15 @@ local function showIllustration(index)
     illustrated,styled=true,false; floorIndex=index
     if styleBorder then styleBorder:Hide() end
     title:SetText(mapName)
-    illustrationButton:SetText("Navigation"); illustrationButton:Show()
+    illustrationButton:SetText("Reference"); illustrationButton:Show()
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
-    status:SetText("Illustration · Navigation for live markers")
+    status:SetText("Illustration · live reference unavailable")
     illustration:Show(); showPanel(); layout(true)
+    if showInset(floorList[index]) then
+        status:SetText("Illustration · live reference")
+        if S.StartFloorMarkers then S.StartFloorMarkers(insetPaper,status,instanceID,floorList[index],"Illustration · live reference") end
+    end
     return true
 end
 showFloor=function(index,mode)
@@ -177,6 +236,8 @@ showFloor=function(index,mode)
         return false
     end
     stopDrag()
+    if S.StopFloorMarkers then S.StopFloorMarkers() end
+    hideInset()
     illustrated,styled=false,canStyle and mode=="styled"
     if styleBorder then styleBorder:SetShown(styled) end
     if illustration then illustration:Hide(); illustration:SetTexture(nil) end
@@ -206,11 +267,11 @@ showFloor=function(index,mode)
     floorIndex=index
     title:SetText(styled and (mapName.."  ·  N ↑") or mapName)
     if illustrationButton then
-        illustrationButton:SetText(styled and "Reference" or "Illustration")
+        illustrationButton:SetText("Illustration")
         if instanceID==3039 then illustrationButton:Show() else illustrationButton:Hide() end
     end
     if S.StopFloorMarkers then S.StopFloorMarkers() end
-    local base=styled and "Illustrated navigation" or (floor.tiles and "Minimap reference %d/%d" or "Reference map %d/%d"):format(index,#floorList)
+    local base=styled and "Styled reference" or (floor.tiles and "Minimap reference %d/%d" or "Reference map %d/%d"):format(index,#floorList)
     status:SetText(base.." · positions unavailable")
     prev:SetEnabled(index>1); nextFloor:SetEnabled(index<#floorList)
     if #floorList>1 then prev:Show(); nextFloor:Show() else prev:Hide(); nextFloor:Hide() end
@@ -218,14 +279,12 @@ showFloor=function(index,mode)
     if S.StartFloorMarkers then S.StartFloorMarkers(paper,status,instanceID,floor,base) end
     return true
 end
--- Styled navigation uses the exact native tile layout. The original
--- painting remains a separate, explicitly untracked artwork view.
+-- The illustration already includes live tracking on its calibrated inset.
+-- Reference is an optional full-size view, not an activation step.
 function S.ToggleInstanceIllustration()
     if S.ViewBlocked() or not S.InstanceFloorVisible() or instanceID~=3039 or not floorIndex then return false end
-    if illustrated then return showFloor(floorIndex,"styled") end
-    if styled then return showFloor(floorIndex,"reference") end
-    if showFloor(floorIndex,"artwork") then return true end
-    return showFloor(floorIndex,"styled")
+    if illustrated then return showFloor(floorIndex,"reference") end
+    return showFloor(floorIndex,"artwork")
 end
 function S.ShowInstanceFloor(gameID,kind,name)
     if S.ViewBlocked() or not S.map:IsShown() or not S.db.instanceFloors then return false end
@@ -281,6 +340,7 @@ function S.InitInstanceFloors()
     styleBorder:SetBackdropBorderColor(.83,.65,.30,.95)
     styleBorder:Hide()
     tiles={}
+    inset,insetPaper,insetTiles,insetFloor=nil,nil,nil,nil
     -- Overlay compact controls above the scroll child; do not reduce the
     -- image area to make room for them. Keep the existing toolbar clear.
     local controls=CreateFrame("Frame",nil,panel)

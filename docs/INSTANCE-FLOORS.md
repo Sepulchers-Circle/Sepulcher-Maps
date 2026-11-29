@@ -38,3 +38,6 @@ The regenerated painting still differs in landmark topology and cannot honestly 
 
 ## Alpha 20 — illustration-first combat presentation
 Full illustration is again the default for supported floors, including during combat, and Navigation switches to exact calibrated native geometry. Plain Reference remains selectable. Artwork without verified alignment never claims live position accuracy. Addon-owned floor views no longer close simply because combat begins; native map mutations remain guarded. Public instance identity and marker visibility restrictions still apply.
+
+## Unreleased — automatic dungeon tracking
+Illustrations remain the primary view. An automatically displayed, calibrated native-reference inset supplies live position rendering without switching modes; the optional Reference button expands the native view. Unregistered art is never used as position geometry. If required assets or permitted positions are unavailable, report that honestly. Inset remains fixed during illustration pan/zoom and resizes proportionally with the map. Marker pools are isolated by rendering surface and timers stop when the map closes. Mock tests cover the view lifecycle, combat, geometry and missing assets; live native arrow visibility still requires testing.

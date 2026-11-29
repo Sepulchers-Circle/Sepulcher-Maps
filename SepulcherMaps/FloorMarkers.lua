@@ -4,7 +4,9 @@ local _, S = ...
 -- combat logs, subzones, network messages, or any other location proxy.
 local context, timer
 local pool={}
+local poolsByPaper={}
 local nativePin
+local nativeByPaper={}
 -- Classic GroupMembersPin uses this texture, not the Retail arrow atlas.
 local PLAYER_ARROW_TEXTURE="Interface\\WorldMap\\WorldMapArrow"
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
@@ -89,7 +91,7 @@ local function renderNative(c)
         hideNative()
         local ok,p=pcall(CreateFrame,"UnitPositionFrame",nil,c.paper)
         if not ok or not p then return false end
-        nativePin=p; nativePin:Hide(); c.nativeMap=nil
+        nativePin=p; nativeByPaper[c.paper]=p; nativePin:Hide(); c.nativeMap=nil
     end
     local ok=pcall(function()
         c.paper:SetClipsChildren(true)
@@ -232,9 +234,11 @@ function S.RefreshFloorMarkers()
 end
 function S.StartFloorMarkers(paper,status,gameID,floor,base)
     S.StopFloorMarkers()
+    pool=poolsByPaper[paper] or {}; poolsByPaper[paper]=pool
+    nativePin=nativeByPaper[paper]
     context={paper=paper,status=status,gameID=gameID,floor=floor,base=base}
     S.RefreshFloorMarkers()
-    if eligible(context) and context.positionMap and C_Timer and C_Timer.NewTicker then
+    if eligible(context) and C_Timer and C_Timer.NewTicker then
         timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers)
     end
 end
@@ -246,7 +250,7 @@ function S.SyncFloorMarkers()
         label(c,"positions unavailable")
     else
         S.RefreshFloorMarkers()
-        if not timer and eligible(c) and c.positionMap and C_Timer and C_Timer.NewTicker then timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers) end
+        if not timer and eligible(c) and C_Timer and C_Timer.NewTicker then timer=C_Timer.NewTicker(.25,S.RefreshFloorMarkers) end
     end
 end
 
@@ -275,7 +279,7 @@ function S.PlayerMarkerDiagnostic()
         local inside=cal and x and S.ProjectFloorMarker(cal,x,y)
         lines[#lines+1]="Riverglades player position: "..(x and "readable" or "unavailable").."; native reference calibration: "..(cal and "valid" or "unavailable").."; within reference: "..(inside and "yes" or "not confirmed").."."
         lines[#lines+1]="Native arrow uses Classic texture; rendering must be visually confirmed."
-        lines[#lines+1]="Illustrated navigation uses native reference geometry; Artwork-only mode has no positional alignment."
+        lines[#lines+1]="Illustration automatically shows a calibrated live-reference inset; the painting itself has no verified positional alignment."
     end
     return table.concat(lines,"\n")
 end

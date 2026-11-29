@@ -116,3 +116,18 @@ S.Blocked=function()return true end; S.ViewBlocked=function()return false end
 player=nil; S.RefreshFloorMarkers(); assert(native.shown and not tick.cancelled)
 S.StopFloorMarkers();assert(not native.shown and tick.cancelled)
 print("Native renderer fallback, readable position preference, static crop geometry, display policy and cleanup passed")
+
+-- Moving between the inset and full reference must use separate parented pins.
+local parentA,parentB=widget(),widget()
+player=p
+S.StartFloorMarkers(parentA,status,3039,floor,"Inset")
+local pinA=frames[#frames]
+assert(pinA.shown)
+S.StartFloorMarkers(parentB,status,3039,floor,"Reference")
+local pinB=frames[#frames]
+assert(pinB~=pinA and pinB.shown and not pinA.shown)
+S.StartFloorMarkers(parentA,status,3039,floor,"Inset")
+assert(pinA.shown and not pinB.shown)
+S.StopFloorMarkers()
+assert(not pinA.shown and not pinB.shown and tick.cancelled)
+print("Parent-specific marker reuse and cleanup passed")
