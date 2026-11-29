@@ -135,3 +135,19 @@ assert(S.ShowFactionMarker("Alliance","Horde",true))
 assert(S.ShowFactionMarker("Horde","Horde",false))
 assert(S.ShowFactionMarker("Neutral","Horde",false))
 assert(S.ShowFactionMarker("Alliance",nil,false))
+
+-- All shared-instance menu entries retain their distinct wing IDs.
+S.Blocked=function()return false end
+local all={}
+for _,row in ipairs(S.TravelInstances) do
+ for _,choice in ipairs(row[4]) do if choice[6] then all[#all+1]=choice end end
+end
+assert(#all==9)
+local picked={}
+S.OpenDungeonFromEntrance=function(id,raid,name,wing)picked[#picked+1]={id,name,wing}end
+local callbacks={}
+MenuUtil={CreateContextMenu=function(owner,build)build(owner,{CreateTitle=function()end,CreateButton=function(_,name,cb)callbacks[name]=cb end})end}
+S.OpenTravelGroup({items={{dungeons=all}}},{})
+for _,choice in ipairs(all) do assert(callbacks[choice[2]]);callbacks[choice[2]]();local last=picked[#picked];assert(last[1]==choice[1] and last[2]==choice[2] and last[3]==choice[6]) end
+assert(#picked==9)
+print("Shared-instance menu forwards exact wing identity for all nine choices")

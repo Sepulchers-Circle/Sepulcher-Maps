@@ -207,3 +207,28 @@ assert(S.ShowInstanceFloor(36,"party","The Deadmines") and starts==3 and lastPap
 S.HideInstanceFloor(true)
 combat=false
 print("Single full-size reference, automatic markers, missing assets and combat viewing passed")
+
+-- Explicit selection ignores current player floor and generic journal map.
+local cases={
+ {429,"diremaul_east",239,2,449556},{429,"diremaul_west",236,3,449520},{429,"diremaul_north",235,1,449508},
+ {189,"sm_graveyard",302,1,449760},{189,"sm_library",303,1,449772},{189,"sm_armory",304,1,449784},{189,"sm_cathedral",305,1,449796},
+ {229,"lowerblackrock",250,6,447662},{229,"upperblackrock",1002295,3,8113868},
+}
+S.SelectPositionFloor=function()return 2 end
+S.FindNativeDungeon=function()return 11 end
+for _,case in ipairs(cases) do
+ local floors=assert(S.SelectInstanceFloor(case[1],"party",case[2]))
+ assert(#floors==case[4] and (floors[1].referenceID or floors[1].positionMap)==case[3])
+ assert(S.OpenDungeonFromEntrance(case[1],false,case[2],case[2]))
+ assert(lastFloor==floors[1] and tile.texture==case[5])
+ S.HideInstanceFloor(true)
+end
+assert(not S.SelectInstanceFloor(429,"party","sm_library"))
+assert(not S.OpenDungeonFromEntrance(429,false,"Unknown","unknown"))
+C_UIFileAsset.IsKnownFile=function(id)return id~=449556 end
+assert(not S.OpenDungeonFromEntrance(429,false,"Dire Maul - East","diremaul_east") and not S.InstanceFloorVisible())
+C_UIFileAsset.IsKnownFile=function()return true end
+combat=true
+assert(S.OpenDungeonFromEntrance(429,false,"Dire Maul - North","diremaul_north") and lastFloor.positionMap==235)
+S.HideInstanceFloor(true);combat=false
+print("Wing-specific floor isolation, journal bypass, missing assets and combat browsing passed")

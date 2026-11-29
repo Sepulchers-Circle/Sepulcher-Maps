@@ -54,8 +54,17 @@ function S.FindNativeDungeon(gameID)
     if actual==gameID and S.Number(uiMap) and isDungeon(mapInfo(uiMap)) and hasArt(uiMap) then return uiMap end
 end
 local clickedReturn,clickedMap
-function S.OpenDungeonFromEntrance(gameID,raid,name)
+function S.OpenDungeonFromEntrance(gameID,raid,name,wing)
     if S.ViewBlocked() or not S.map or not S.map:IsShown() or not S.Number(gameID) then return false end
+    -- A shared journal instance ID cannot identify a requested wing.
+    -- Explicit wing selection must never fall through to a generic map.
+    if wing~=nil then
+        if S.ShowInstanceFloor and S.ShowInstanceFloor(gameID,raid and "raid" or "party",name,wing) then
+            S.Apply(); return true
+        end
+        S.Print((name or "Dungeon")..": the selected wing map is unavailable in this client.")
+        return false
+    end
     local id=S.FindNativeDungeon(gameID)
     if id and not S.Blocked() then
         local previous=S.map:GetMapID()

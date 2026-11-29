@@ -62,7 +62,7 @@ S.InstanceFloorData = {
         { positionMap = 253, bossMapKey = "forever-253-v1", 447698, 447702, 447703, 447704, 447705, 447706, 447707, 447708, 447709, 447699, 447700, 447701},
         { positionMap = 254, 447710, 447714, 447715, 447716, 447717, 447718, 447719, 447720, 447721, 447711, 447712, 447713},
         { positionMap = 255, 447722, 447726, 447727, 447728, 447729, 447730, 447731, 447732, 447733, 447723, 447724, 447725},
-        {bossMapKey = "forever-1002297-v1", 447734, 447738, 447739, 447740, 447741, 447742, 447743, 447744, 447745, 447735, 447736, 447737},
+        {447734, 447738, 447739, 447740, 447741, 447742, 447743, 447744, 447745, 447735, 447736, 447737},
     },
     [230] = { -- Blackrock Depths
         { positionMap = 242, bossMapKey = "forever-242-v1", 447638, 447642, 447643, 447644, 447645, 447646, 447647, 447648, 447649, 447639, 447640, 447641},
@@ -86,5 +86,22 @@ S.InstanceFloorData = {
         { positionMap = 238, bossMapKey = "forever-238-v1", 449544, 449548, 449549, 449550, 449551, 449552, 449553, 449554, 449555, 449545, 449546, 449547},
         { positionMap = 239, bossMapKey = "forever-239-v1", 449556, 449560, 449561, 449562, 449563, 449564, 449565, 449566, 449567, 449557, 449558, 449559},
         { positionMap = 240, bossMapKey = "forever-240-v1", 449568, 449572, 449573, 449574, 449575, 449576, 449577, 449578, 449579, 449569, 449570, 449571},
+    },
+}
+
+-- Explicit wing identity from ForeverDungeonRoutes Data/Dungeons.lua, tree fdc80043ead0784703a5d0636f509dbde5e0139c.
+-- These are source floor identities, not guesses based on menu order.
+S.InstanceWingMaps={
+    [189]={
+        sm_graveyard={maps={302}}, sm_library={maps={303}},
+        sm_armory={maps={304}}, sm_cathedral={maps={305}},
+    },
+    [429]={
+        diremaul_east={maps={239,240}}, diremaul_west={maps={236,237,238}},
+        diremaul_north={maps={235}},
+    },
+    [229]={
+        lowerblackrock={maps={250,251,252,253,254,255}},
+        upperblackrock={minimap=true,maps={1002295,1002296,1002297}},
     },
 }

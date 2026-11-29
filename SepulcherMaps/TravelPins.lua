@@ -220,7 +220,8 @@ function S.TravelDungeonChoices(group)
     local result,seen={},{}
     for _,record in ipairs(group.items or {}) do
         for _,d in ipairs(record.dungeons or {}) do
-            if not seen[d[2]] then seen[d[2]]=true; result[#result+1]=d end
+            local key=tostring(d[1])..":"..tostring(d[6] or d[2])
+            if not seen[key] then seen[key]=true; result[#result+1]=d end
         end
     end
     return result
@@ -231,7 +232,7 @@ function S.OpenTravelGroup(group,owner)
     if #list==0 then return end
     local function open(d)
         if not S.ViewBlocked() and S.db.entrancePins and S.map:IsShown() and not S.InstanceFloorVisible() then
-            S.OpenDungeonFromEntrance(d[1],d[3],d[2])
+            S.OpenDungeonFromEntrance(d[1],d[3],d[2],d[6])
         end
     end
     local cities={}

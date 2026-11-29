@@ -42,8 +42,30 @@ function S.NativeFloorAvailable(floor)
     end
     return true
 end
-function S.SelectInstanceFloor(gameID,kind)
+function S.SelectInstanceFloor(gameID,kind,wing)
     if not safe(kind) or kind~="party" or not S.Number(gameID) then return end
+    if wing~=nil then
+        if not safe(wing) or type(wing)~="string" then return end
+        local spec=S.InstanceWingMaps and S.InstanceWingMaps[gameID] and S.InstanceWingMaps[gameID][wing]
+        if not spec then return end
+        local source=spec.minimap and S.InstanceMinimapData or S.InstanceFloorData
+        local all=source and source[gameID]
+        if not all then return end
+        local selected={}
+        for _,id in ipairs(spec.maps) do
+            local match
+            for _,floor in ipairs(all) do
+                if (spec.minimap and floor.referenceID or not spec.minimap and floor.positionMap)==id then
+                    if match then return end
+                    match=floor
+                end
+            end
+            if not match or not S.NativeFloorAvailable(match) then return end
+            selected[#selected+1]=match
+        end
+        if #selected>0 then return selected end
+        return
+    end
     local floors=S.InstanceFloorData[gameID]
     -- Only probe the first reference floor, without guessing player floor.
     if floors and S.NativeFloorAvailable(floors[1]) then return floors end
@@ -164,13 +186,13 @@ local function showFloor(index)
     if S.StartBossMarkers then S.StartBossMarkers(paper,instanceID,floor) end
     return true
 end
-function S.ShowInstanceFloor(gameID,kind,name)
+function S.ShowInstanceFloor(gameID,kind,name,wing)
     if S.ViewBlocked() or not S.map:IsShown() or not S.db.instanceFloors then return false end
-    local floors=S.SelectInstanceFloor(gameID,kind)
+    local floors=S.SelectInstanceFloor(gameID,kind,wing)
     if not floors then return false end
     floorList,mapName,instanceID=floors,name or "Dungeon",gameID
     local index=1
-    if S.SelectPositionFloor then index=S.SelectPositionFloor(gameID,floors) end
+    if wing==nil and S.SelectPositionFloor then index=S.SelectPositionFloor(gameID,floors) end
     if showFloor(index) then return true end
     S.HideInstanceFloor(true)
     return false
