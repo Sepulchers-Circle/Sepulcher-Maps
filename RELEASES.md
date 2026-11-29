@@ -44,3 +44,6 @@ Both check buttons share a local 60-second cooldown following completed operatio
 
 ## Companion v0.4.5 — manual-only networking
 Removes all automatic GUI launch/restart checks in GTK and KDE. Checks and confirmed installs are explicit. Metadata requests expire after 10 seconds; asset downloads are paced at 256 KiB/s with a 180-second total deadline. Connection/TLS timeouts are 5 seconds, response headers 8 seconds. Existing verification and local cooldown are preserved. Application read pacing is not a system-wide bandwidth guarantee; live connection testing is outstanding.
+
+## Maps Alpha 18 — marker preferences and dungeon arrow compatibility
+Persistent Small/Medium/Large sizes for custom travel markers, faction-colored transport rings, and Classic player arrow texture compatibility for supported calibrated reference maps. Existing native Blizzard pins remain unchanged. Prior CI passed on the feature commit; release CI must pass again before publication. In-game marker tracking and combat map-opening issue remain unverified/unresolved, respectively. Companion version unchanged.
