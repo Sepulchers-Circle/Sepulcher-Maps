@@ -49,3 +49,36 @@ S.InstanceMinimapData[2998][2]=nil
 C_Map.GetWorldPosFromMapPos=function(id,v)return 0,v end
 assert(not S.ResolveFloorPositionMap(2998,newFloor))
 print("Forever current floor identity fallback, static affine, world and ambiguity guards passed")
+
+-- Missing live map IDs do not make a verified single-floor reference ambiguous.
+assert(loadfile("SepulcherMaps/InstanceFloorData.lua"))("SM",S)
+current=209
+local zf=S.InstanceFloorData[209][1]
+C_Map.GetBestMapForUnit=function()return nil end
+C_Minimap={GetUiMapID=function()return nil end}
+C_Map.GetMapInfo=function()return nil end
+C_Map.GetMapArtLayers=function()return nil end
+C_Map.GetMapArtLayerTextures=function()return nil end
+local id,cal,rank,only=S.ResolveFloorPositionMap(209,zf)
+assert(id==219 and cal[1]==0 and cal[4]==1 and only==true)
+assert(S.PositionMapIsCurrent(209,id))
+-- Same fallback for other single-floor dungeons, not just Zul'Farrak.
+current=34
+local stockade=S.InstanceFloorData[34][1]
+id,cal,rank,only=S.ResolveFloorPositionMap(34,stockade)
+assert(id==225 and only)
+current=70
+assert(not S.ResolveFloorPositionMap(70,S.InstanceFloorData[70][1]))
+current=209
+local copy={positionMap=219}
+for i,v in ipairs(zf) do copy[i]=v end
+assert(not S.ResolveFloorPositionMap(209,copy))
+C_Map.GetBestMapForUnit=function()return 231 end
+assert(not S.ResolveFloorPositionMap(209,zf))
+C_Map.GetBestMapForUnit=function()return nil end
+C_Map.GetMapInfo=function()return {mapType=3} end
+assert(not S.ResolveFloorPositionMap(209,zf))
+C_Map.GetMapInfo=function()return nil end
+C_Map.GetMapArtLayerTextures=function()return {999} end
+assert(not S.ResolveFloorPositionMap(209,zf))
+print("Verified single-floor native-only fallback, global scope and mismatch refusal passed")

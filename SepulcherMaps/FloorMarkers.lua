@@ -197,9 +197,18 @@ function S.RefreshFloorMarkers()
         return
     end
     if not c.positionMap then
-        c.positionMap,c.calibration=S.ResolveFloorPositionMap(c.gameID,c.floor)
+        local id,cal,_,nativeOnly=S.ResolveFloorPositionMap(c.gameID,c.floor)
+        c.positionMap,c.calibration,c.nativeOnly=id,cal,nativeOnly
     end
     if not c.positionMap then hideAll(); label(c,"no matching client position map"); return end
+    if c.nativeOnly then
+        local id,cal,_,nativeOnly=S.ResolveFloorPositionMap(c.gameID,c.floor)
+        if not id then
+            c.positionMap,c.calibration,c.nativeOnly=nil,nil,nil
+            hideAll(); label(c,"no matching client position map"); return
+        end
+        c.positionMap,c.calibration,c.nativeOnly=id,cal,nativeOnly
+    end
     if not S.PositionMapIsCurrent(c.gameID,c.positionMap) then hideAll(); label(c,"different floor"); return end
     -- Respect the native map's explicit icon visibility policy.
     if C_Map and C_Map.GetMapDisplayInfo and not iconsAllowed(c.positionMap) then
@@ -207,6 +216,12 @@ function S.RefreshFloorMarkers()
     end
     if not c.calibration then c.calibration=S.CalibrateFloor(c.floor) end
     if not c.calibration then hideAll(); label(c,"map calibration unavailable"); return end
+    if c.nativeOnly then
+        for _,pin in pairs(pool) do hide(pin) end
+        if renderNative(c) then label(c,"native player arrow requested (client controls visibility)")
+        else hideNative(); label(c,"native player arrow unavailable") end
+        return
+    end
     local x,y=S.ReadFloorUnit(c.positionMap,"player")
     local native=false
     if x and S.ProjectFloorMarker(c.calibration,x,y) then
@@ -283,9 +298,9 @@ function S.PlayerMarkerDiagnostic()
     if id and kind=="party" then
         local floors=S.SelectInstanceFloor and S.SelectInstanceFloor(id,kind)
         for i,floor in ipairs(floors or {}) do
-            local mapID,cal=S.ResolveFloorPositionMap(id,floor)
+            local mapID,cal,_,nativeOnly=S.ResolveFloorPositionMap(id,floor)
             if mapID and not cal then cal=S.CalibrateFloor(floor) end
-            lines[#lines+1]=("Floor %d: map %s; calibration %s; public position %s."):format(i,mapLabel(mapID),cal and (cal.affine and "affine (readable only)" or "valid") or "unavailable",readable(mapID))
+            lines[#lines+1]=("Floor %d: map %s; calibration %s; public position %s."):format(i,mapLabel(mapID),cal and (nativeOnly and "native display only" or cal.affine and "affine (readable only)" or "valid") or "unavailable",nativeOnly and "not queried" or readable(mapID))
         end
     end
     if id==3039 and kind=="party" then

@@ -78,13 +78,26 @@ function S.ResolveFloorPositionMap(gameID,floor)
         return
     end
     if #floor~=12 then return end
-    local candidates,seen={},{}
+    -- The bundled positionMap is assigned only after a full source tile match.
+    -- A single-floor instance identifies its own reference even if the client
+    -- withholds both player map IDs. This does not establish player coordinates.
+    local live=currentMap()
+    local bundled=S.InstanceFloorData and S.InstanceFloorData[gameID]
+    local verified=false
+    if S.Number(floor.positionMap) and floor.positionMap>0 and floor.positionMap<1000000 then
+        for _,entry in ipairs(bundled or {}) do
+            if entry==floor then verified=true; break end
+        end
+    end
+    local single=verified and #bundled==1
+    local candidates,seen={},{} 
     local function add(id,rank)
         if S.Number(id) and id>0 and not seen[id] then candidates[#candidates+1]={id,rank}; seen[id]=true end
     end
     add(call(C_Map.GetBestMapForUnit,"player"),1)
     add(C_Minimap and call(C_Minimap.GetUiMapID),2)
     add(S.FindNativeDungeon and S.FindNativeDungeon(gameID),3)
+    if verified then add(floor.positionMap,4) end
     if S.Number(floor[1]) then add(candidateByFirstTile[floor[1]],4) end
     for _,candidate in ipairs(candidates) do
         local id,rank=candidate[1],candidate[2]
@@ -105,14 +118,19 @@ function S.ResolveFloorPositionMap(gameID,floor)
                     if match then return id,{0,0,1,1},rank end
                 end
             end
-            -- Source floor identity + the client's CURRENT dungeon map ID
-            -- is enough when art metadata is absent. Never override conflicting
-            -- non-empty art, and never use a first-tile guess for this fallback.
-            if id==currentMap() and id==floor.positionMap then
-                local tex=call(C_Map.GetMapArtLayerTextures,id,1)
-                if (layers==nil or type(layers)=="table" and #layers==0) and (tex==nil or type(tex)=="table" and #tex==0) then
-                    return id,{0,0,1,1},rank
-                end
+        end
+        -- Allow only the explicitly verified bundled map ID. Missing public
+        -- metadata is not conflicting metadata. Never use a guessed map ID,
+        -- a different live map, or an ambiguous multi-floor instance here.
+        if verified and id==floor.positionMap and (live==id or not live and single) and
+            (info==nil or type(info)=="table" and (mapType==nil or mapType==dungeon or mapType==micro)) then
+            local layers=call(C_Map.GetMapArtLayers,id)
+            local tex=call(C_Map.GetMapArtLayerTextures,id,1)
+            if (layers==nil or type(layers)=="table" and #layers==0) and (tex==nil or type(tex)=="table" and #tex==0) then
+                -- No readable current map: ask only Blizzard's display-only
+                -- renderer, subject to its normal icon policy. Do not query
+                -- or reconstruct a live location from this fallback.
+                return id,{0,0,1,1},rank,not live
             end
         end
     end

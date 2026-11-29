@@ -137,3 +137,22 @@ assert(x==.75 and y==.75)
 assert(not S.ProjectFloorMarker({affine={1,0,1,0,1,0}},.5,.5))
 assert(not S.NativePlayerFrameGeometry({affine={0,1,0,-1,0,1}},600,400))
 print("Affine projection and native rotation refusal passed")
+
+-- Native-only fallback never reads player or party coordinates.
+S.StopFloorMarkers()
+local originalResolve=S.ResolveFloorPositionMap
+S.ResolveFloorPositionMap=function()return 2548,{0,0,1,1},4,true end
+S.db.floorPartyMarkers=true
+player=p
+local beforeReads=reads
+S.StartFloorMarkers(paper,status,3039,floor,"Native only")
+assert(native.shown and reads==beforeReads)
+tick.fn();assert(native.shown and reads==beforeReads)
+C_Map.GetMapDisplayInfo=function()return true end
+tick.fn();assert(not native.shown and reads==beforeReads)
+C_Map.GetMapDisplayInfo=function()return false end
+S.ResolveFloorPositionMap=function()return nil end
+tick.fn();assert(not native.shown and reads==beforeReads)
+S.StopFloorMarkers()
+S.ResolveFloorPositionMap=originalResolve
+print("Native-only fallback respects display policy without reading coordinates")
