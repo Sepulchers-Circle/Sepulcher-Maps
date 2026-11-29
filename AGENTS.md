@@ -159,8 +159,10 @@ Use the Sepulchers Circle guild crest for the organization and the separate cart
 
 - Owner clarified scope: every dungeon present in WoW: Forever, including original Classic dungeons. Forever-only refers to data edition, not dungeon origin. Owner approved Alpha 24 publication, gated on successful CI. Corrected missing S.Point mock in new calibration regression test; production helper already exists. Live coverage remains to be verified.
 
-## Explicit dungeon wing selection (unreleased)
+## Explicit dungeon wing selection (Alpha 25)
 - Owner reported grouped menu options sharing the same map. Preserve stable wing key through grouped marker callbacks and resolve only that wing's ordered Forever floor IDs, not generic game instance ID or current player floor. Dire Maul East/West/North, Scarlet Monastery four wings, Lower/Upper Blackrock Spire use pinned ForeverDungeonRoutes Data/Dungeons.lua. Upper Blackrock Spire uses separate rebuilt native minimap references from the same pinned source, not lower-wing art. No synthetic IDs sent to client position APIs; do not fall back to another wing if assets are missing. Native general dungeon handling remains unchanged. Release requires approval.
 
-## Protected UI / focus taint hardening (unreleased)
+## Protected UI / focus taint hardening (Alpha 25)
 - Owner reported Blizzard protected-action popup when setting focus. The screenshot identifies addon attribution, not root cause. Remove direct replacement of native mouse-wheel script and native zoom table extension; use Blizzard native zoom modes (custom dungeon zoom remains). Stop hooking pooled Blizzard entrance pins; addon-owned pins retain map navigation, native journal pins remain unchanged (may coexist). Guard native window, zoom and map changes against combat/Edit Mode/protected/forbidden frames; defer native hook layout and remove synchronous spacer hook. Preserve secure targeting/focus UI, never suppress protected-action warnings or bypass protections. No claim of resolved taint without live reproduction and taintLog evidence. Release requires approval.
+
+- Owner approved Alpha 25 publication. Feature CI passed (46272280647); release CI and live focus/wing checks remain required.
