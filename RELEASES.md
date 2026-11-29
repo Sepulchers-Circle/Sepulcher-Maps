@@ -77,3 +77,6 @@ Owner approved publication. When public player/minimap IDs are unavailable, veri
 
 ## Maps Alpha 27 — experimental dungeon self-position
 Owner approved publication for in-game testing. Optional navigation-distance position estimation using the MIT-licensed ForeverDungeonRoutes solver and Forever flight-node data. Disabled by default; only own position, visible dungeon map, outside combat. Bounded samples, tracking restoration and failure guards; approximate gold dot, no fabricated facing, ambiguous floors withheld. Existing native tracking retained. Feature CI was in progress at release request; publication requires passing full release CI. Live accuracy, tracking restoration behavior and Blizzard policy acceptance are not established. Companion unchanged.
+
+## Maps Alpha 28 — experimental player marker visibility
+Asset-independent cyan YOU marker above boss pins, normalized map coordinates in status, and improved one-shot estimate diagnostics. Feature CI passed (46274752386). Experimental estimate remains opt-in, with existing combat and tracking safeguards. Live position accuracy and visibility remain unverified. Owner approved publication; release CI gates publication. Companion unchanged.

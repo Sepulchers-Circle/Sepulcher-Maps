@@ -175,5 +175,7 @@ Use the Sepulchers Circle guild crest for the organization and the separate cart
 
 - Owner explicitly approved Alpha 27 publication for live testing. Publication remains gated on successful CI. Experimental positioning remains disabled by default; accuracy, compatibility and Blizzard policy acceptance remain unverified.
 
-## Experimental player marker visibility (unreleased)
+## Experimental player marker visibility (Alpha 28)
 - Alpha 27 live screenshot shows accepted estimate status but no recognizable player marker. Do not infer live accuracy from accepted solver output. Use asset-independent cyan marker with dark border and YOU label, above boss pins; no invented facing. Show normalized map coordinates in status and opt-in diagnostic with fix age, residual and sample outcome, without persistent logging. Native direct marker style restored on transition. Same global rendering path. Live position accuracy remains unverified; release requires owner approval.
+
+- Owner approved Alpha 28 publication. Feature CI passed (46274752386); release CI and live position verification remain required.
