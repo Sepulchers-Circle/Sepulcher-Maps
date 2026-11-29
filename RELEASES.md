@@ -83,3 +83,6 @@ Asset-independent cyan YOU marker above boss pins, normalized map coordinates in
 
 ## Maps Alpha 29 — combat-safe held position and arrow marker
 Keep a fresh last known estimate visible as a grey LAST arrow during combat, resume automatically after combat. No combat sampling or protected tracking writes. Hold expires four seconds after combat if no new fix. Replace the square with original bundled outlined arrow art (cyan YOU / grey LAST); fixed upright position symbol, not inferred facing. Combat feature CI passed (46275565631); final release checks and in-game validation pending. Owner approved publication; companion unchanged.
+
+## Maps Alpha 30 — smooth estimated marker motion
+Ease between accepted positions over 0.9 seconds at up to 30 visual updates/sec. No increase in sampling, no extrapolation, no combat navigation writes. Snap major relocations and held fixes; clean up animation handlers. Owner approved publication gated on CI. Companion unchanged.

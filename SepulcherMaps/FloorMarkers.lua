@@ -64,7 +64,14 @@ function S.ProjectFloorMarker(c,x,y)
     end
     if S.Point(u,v) then return u,v end
 end
+local function stopMotion(pin)
+    if pin.motion then
+        pin:SetScript("OnUpdate",nil)
+        pin.motion=nil
+    end
+end
 local function hide(pin)
+    stopMotion(pin)
     if GameTooltip and GameTooltip:IsOwned(pin) then GameTooltip:Hide() end
     pin:Hide(); pin.unit=nil; pin.estimated=nil; pin.held=nil
 end
@@ -167,6 +174,7 @@ local function place(c,unit,x,y)
     local w,h=c.paper:GetSize()
     if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
     local pin=acquire(c,unit)
+    stopMotion(pin)
     pin.unit=unit; pin.estimated=nil; pin.held=nil
     if pin.estimateCore then
         pin.estimateCore:Hide(); pin.estimateText:Hide()
@@ -197,6 +205,51 @@ local function place(c,unit,x,y)
     end
     pin:Show(); return true
 end
+-- Presentation only: interpolate between accepted fixes, never extrapolate.
+-- No extra navigation calls; the handler runs only while the arrow is moving.
+local function drawEstimate(pin,c,x,y)
+    local w,h=c.paper:GetSize()
+    if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return end
+    pin:ClearAllPoints();pin:SetPoint("CENTER",c.paper,"TOPLEFT",x*w,-y*h)
+end
+local function animateEstimate(pin,c,x,y,held,wasHeld)
+    local state=pin.motion
+    if not state then
+        pin.motion={x=x,y=y,tx=x,ty=y}
+        drawEstimate(pin,c,x,y)
+        return
+    end
+    if held or wasHeld or (x-state.x)^2+(y-state.y)^2>.15^2 then
+        pin:SetScript("OnUpdate",nil)
+        state.x,state.y,state.tx,state.ty,state.elapsed=x,y,x,y,nil
+        drawEstimate(pin,c,x,y)
+        return
+    end
+    if x~=state.tx or y~=state.ty then
+        state.sx,state.sy,state.tx,state.ty=state.x,state.y,x,y
+        state.elapsed,state.drawElapsed=0,0
+        pin:SetScript("OnUpdate",function(self,dt)
+            if context~=c or not self.estimated or self.held or S.Blocked() or not S.db.experimentalDungeonEstimate then
+                stopMotion(self);return
+            end
+            if not S.Number(dt) or dt<=0 then return end
+            state.elapsed=state.elapsed+dt
+            state.drawElapsed=state.drawElapsed+dt
+            local u=math.min(1,state.elapsed/.9)
+            if state.drawElapsed<1/30 and u<1 then return end
+            state.drawElapsed=0
+            local ease=u*u*(3-2*u)
+            state.x=state.sx+(state.tx-state.sx)*ease
+            state.y=state.sy+(state.ty-state.sy)*ease
+            drawEstimate(self,c,state.x,state.y)
+            if u>=1 then
+                state.elapsed=nil
+                self:SetScript("OnUpdate",nil)
+            end
+        end)
+    end
+    drawEstimate(pin,c,state.x,state.y)
+end
 local function estimated(c)
     if not S.EstimateDungeonPosition then return false end
     local x,y,_,held=S.EstimateDungeonPosition(c.gameID,c.floor)
@@ -205,9 +258,11 @@ local function estimated(c)
     if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
     hideNative()
     for unit,other in pairs(pool) do if unit~="player" then hide(other) end end
-    local pin=acquire(c,"player");pin.unit="player";pin.estimated=true;pin.held=held==true
+    local pin=acquire(c,"player")
+    local wasHeld=pin.held
+    pin.unit="player";pin.estimated=true;pin.held=held==true
     pin:SetFrameLevel(c.paper:GetFrameLevel()+8)
-    pin:ClearAllPoints();pin:SetPoint("CENTER",c.paper,"TOPLEFT",x*w,-y*h)
+    animateEstimate(pin,c,x,y,held,wasHeld)
     -- Bundled, outlined arrow marker; no dependency on client texture paths.
     -- Fixed upright as a position symbol, not a claim about player heading.
     if not pin.estimateCore then

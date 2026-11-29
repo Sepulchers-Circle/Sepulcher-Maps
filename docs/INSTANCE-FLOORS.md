@@ -70,3 +70,6 @@ Alpha 27 returned an accepted estimate in Zul’Farrak, but the party-dot textur
 Keep the most recent fresh experimental fix visible in combat as a grey LAST marker, clearly labelled tracking paused. No measurements or navigation mutations during combat. Resume automatically afterward, retaining the held fix for at most four seconds pending a fresh sample. Clear when the map closes or eligibility changes. Native tracking unaffected. This does not provide live estimated combat movement.
 
 Alpha 29 also replaces the square with an original bundled outlined arrow texture, cyan for fresh estimates and grey for held positions. Fixed upright indicates location only, not heading. Native arrows remain unchanged.
+
+## Alpha 30 — smooth estimated player arrow
+Accepted position changes animate over 0.9 seconds at up to 30 visual updates/sec. Actual estimate cadence remains roughly 3.5 seconds; no extra navigation requests or fabricated movement. Large relocations snap, held combat positions remain stationary, and animations stop when no longer needed. Native tracking unchanged. Live validation pending.

@@ -177,10 +177,12 @@ CreateFrame=function(kind,_,parent)
     function w:CreateFontString()return estimateWidget()end
     function w:SetPoint(...)self.point={...}end
     function w:SetFrameLevel(v)self.level=v end
+    function w:SetScript(k,v)self.scripts=self.scripts or {};self.scripts[k]=v end
     estimatePin=w
     return w
 end
 S.Blocked=function()return false end
+S.db.experimentalDungeonEstimate=true
 S.ResolveFloorPositionMap=function()return 2548,{0,0,1,1},4,true end
 S.EstimateDungeonPosition=function()return .35,.6,.5 end
 local estimatePaper=widget()
@@ -196,14 +198,25 @@ assert(ep.point[4]==210 and ep.point[5]==-240)
 assert(status.text:find("35.0, 60.0",1,true))
 S.EstimateDungeonPosition=function()return .4,.65,.5 end
 tick.fn()
-assert(ep.point[4]==240 and ep.point[5]==-260 and ep.shown)
-S.EstimateDungeonPosition=function()return .4,.65,.5,true end
-tick.fn();assert(ep.shown and ep.held and ep.estimateText.text=="LAST" and ep.estimateCore.tint[1]==.55 and status.text:find("tracking paused",1,true))
+assert(ep.point[4]==210 and ep.point[5]==-240 and ep.shown)
+local animate=assert(ep.scripts.OnUpdate)
+animate(ep,.45)
+assert(math.abs(ep.point[4]-225)<.001 and math.abs(ep.point[5]+250)<.001)
+tick.fn()
+assert(ep.scripts.OnUpdate==animate)
+animate(ep,.45)
+assert(math.abs(ep.point[4]-240)<.001 and math.abs(ep.point[5]+260)<.001 and not ep.scripts.OnUpdate)
+S.EstimateDungeonPosition=function()return .8,.8,.5 end
+tick.fn();assert(ep.point[4]==480 and ep.point[5]==-320 and not ep.scripts.OnUpdate)
+S.EstimateDungeonPosition=function()return .81,.8,.5 end
+tick.fn();assert(ep.scripts.OnUpdate)
+S.EstimateDungeonPosition=function()return .81,.8,.5,true end
+tick.fn();assert(ep.shown and ep.held and ep.estimateText.text=="LAST" and ep.estimateCore.tint[1]==.55 and status.text:find("tracking paused",1,true) and not ep.scripts.OnUpdate and math.abs(ep.point[4]-486)<.001)
 S.EstimateDungeonPosition=function()return .4,.65,.5,false end
 tick.fn();assert(ep.shown and not ep.held and ep.estimateText.text=="YOU" and ep.estimateCore.tint[1]==.2)
 S.ResolveFloorPositionMap=function()return 2548,{0,0,1,1},4,false end
 S.EstimateDungeonPosition=function()end
 player=p;tick.fn()
 assert(ep.shown and not ep.estimated and ep.icon.shown and not ep.estimateCore.shown and not ep.estimateText.shown)
-S.StopFloorMarkers();assert(not ep.shown)
-print("Bundled estimate arrow, movement, direct-position transition and cleanup passed")
+S.StopFloorMarkers();assert(not ep.shown and not ep.scripts.OnUpdate and not ep.motion)
+print("Bundled estimate arrow, eased motion, unchanged targets, large relocations, combat hold, direct-position transition and cleanup passed")
