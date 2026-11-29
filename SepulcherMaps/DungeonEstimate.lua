@@ -3,6 +3,7 @@ local _,S=...
 -- Never inspect secret values, mutate protected frames, or measure in combat.
 -- One bounded round, no persistent coordinate storage, no communication.
 local round,pending,fix,nextAt,disabled,failures=nil,nil,nil,0,false,0
+local lastResult="no completed measurement"
 local function safe(v)return not issecretvalue or not issecretvalue(v) end
 local function call(fn,...)
     if type(fn)~="function" then return false end
@@ -172,12 +173,13 @@ local function finish(success)
     pending=r
     local restored=restore()
     nextAt=clock()+2
-    if not success or not restored then fix=nil;return end
+    if not success or not restored then fix=nil;lastResult="measurement stopped or tracking restoration failed";return end
     local n,w,res=S.SolveDungeonEstimate(r.readings,r.n,r.w)
     local x,y
     if n then x,y=floorMatches(r.id,r.floor,n,w) end
-    if x then fix={id=r.id,floor=r.floor,x=x,y=y,t=clock(),res=res};failures=0
+    if x then fix={id=r.id,floor=r.floor,x=x,y=y,t=clock(),res=res};failures=0;lastResult=("accepted %d readings"):format(#r.readings)
     else
+        lastResult=("rejected %d readings (inconsistent or outside/ambiguous floor)"):format(#r.readings)
         failures=failures+1;fix=nil
         if failures>=3 then disabled=true end
     end
@@ -216,9 +218,9 @@ function S.DungeonEstimateStatus()
     if disabled then return "stopped for session (failed measurement or tracking API)" end
     if pending then return "waiting for safe tracking restoration" end
     if not S.db or not S.db.experimentalDungeonEstimate then return "off (experimental opt-in)" end
-    if round then return "sampling ordinary navigation distances" end
-    if fix then return "approximate fix available" end
-    return "waiting / unavailable"
+    if round and not fix then return "sampling ordinary navigation distances" end
+    if fix then return ("fix %.1fs old; map %.1f, %.1f; residual %.2f yd"):format(math.max(0,clock()-fix.t),fix.x*100,fix.y*100,fix.res).."; "..lastResult end
+    return "waiting / unavailable; "..lastResult
 end
 function S.InitDungeonEstimate()
     local frame=CreateFrame("Frame")

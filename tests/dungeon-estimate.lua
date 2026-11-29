@@ -46,6 +46,7 @@ assert(mutations==1 and kind==6)
 local u,v
 for i=1,6 do now=now+.25;u,v=S.EstimateDungeonPosition(209,floor) end
 assert(kind==nil and mutations==7 and u and math.abs(u-.8)<.001 and math.abs(v-.9)<.001)
+assert(S.DungeonEstimateStatus():find("map 80.0, 90.0",1,true) and S.DungeonEstimateStatus():find("accepted 6 readings",1,true))
 now=now+3;S.EstimateDungeonPosition(209,floor)
 assert(kind==6)
 combat=true;local before=mutations;S.StopDungeonEstimate();assert(mutations==before)

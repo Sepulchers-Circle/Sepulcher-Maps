@@ -168,6 +168,11 @@ local function place(c,unit,x,y)
     if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
     local pin=acquire(c,unit)
     pin.unit=unit; pin.estimated=nil
+    if pin.estimateCore then
+        pin.estimateCore:Hide(); pin.estimateBorder:Hide(); pin.estimateText:Hide()
+        pin.icon:Show()
+        pin:SetFrameLevel(c.paper:GetFrameLevel()+5)
+    end
     pin:ClearAllPoints(); pin:SetPoint("CENTER",c.paper,"TOPLEFT",u*w,-v*h)
     if unit=="player" then
         local facing=call(GetPlayerFacing)
@@ -198,13 +203,29 @@ local function estimated(c)
     if not S.Point(x,y) then return false end
     local w,h=c.paper:GetSize()
     if not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then return false end
-    hideAll()
+    hideNative()
+    for unit,other in pairs(pool) do if unit~="player" then hide(other) end end
     local pin=acquire(c,"player");pin.unit="player";pin.estimated=true
+    pin:SetFrameLevel(c.paper:GetFrameLevel()+8)
     pin:ClearAllPoints();pin:SetPoint("CENTER",c.paper,"TOPLEFT",x*w,-y*h)
-    pin.icon:SetTexture("Interface\\Minimap\\UI-Minimap-Party")
-    if pin.icon.SetRotation then pin.icon:SetRotation(0) end
-    pin.icon:SetVertexColor(1,.75,.2);pin:Show()
-    label(c,"approximate position (experimental)")
+    -- Asset-independent marker, distinct from the map's gold entrance art.
+    -- No arrow direction is inferred from an approximate position.
+    if not pin.estimateCore then
+        local border=pin:CreateTexture(nil,"ARTWORK")
+        border:SetSize(20,20);border:SetPoint("CENTER",pin,"CENTER",0,0)
+        border:SetColorTexture(.02,.07,.10,1)
+        local core=pin:CreateTexture(nil,"OVERLAY")
+        core:SetSize(12,12);core:SetPoint("CENTER",pin,"CENTER",0,0)
+        core:SetColorTexture(.2,.95,1,1)
+        local text=pin:CreateFontString(nil,"OVERLAY","GameFontNormal")
+        text:SetPoint("BOTTOM",pin,"TOP",0,1);text:SetText("YOU")
+        text:SetTextColor(.3,1,1)
+        text:SetShadowColor(0,0,0,1);text:SetShadowOffset(1,-1)
+        pin.estimateBorder,pin.estimateCore,pin.estimateText=border,core,text
+    end
+    pin.icon:Hide();pin.estimateBorder:Show();pin.estimateCore:Show();pin.estimateText:Show()
+    pin:Show()
+    label(c,("approximate position (%.1f, %.1f)"):format(x*100,y*100))
     return true
 end
 function S.RefreshFloorMarkers()
