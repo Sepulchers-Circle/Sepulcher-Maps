@@ -1,8 +1,8 @@
 local _,S=...
--- Only static, owner-verified landmark coordinates; no unit position queries.
+-- Static Forever landmark coordinates, exact source geometry; no unit position queries.
 local context, parent, pins
 local defeated={}
-local sizes={small=20,medium=26,large=32}
+local sizes={small=14,medium=18,large=22}
 local function safe(v)return not issecretvalue or not issecretvalue(v) end
 function S.BossRows(gameID,floor)
     if not S.Number(gameID) or type(floor)~="table" or type(floor.bossMapKey)~="string" then return end
@@ -11,7 +11,7 @@ function S.BossRows(gameID,floor)
     if type(rows)~="table" or #rows<1 or #rows>64 then return end
     local seen={}
     for _,r in ipairs(rows) do
-        if type(r)~="table" or not S.Number(r[1]) or r[1]%1~=0 or r[1]<1 or r[1]>99 or seen[r[1]] or type(r[2])~="string" or r[2]=="" or not S.Point(r[3],r[4]) or (r[5]~=nil and r[5]~="event") then return end
+        if type(r)~="table" or not S.Number(r[1]) or r[1]%1~=0 or r[1]<1 or r[1]>99 or seen[r[1]] or type(r[2])~="string" or r[2]=="" or not S.Point(r[3],r[4]) or (r[5]~=nil and r[5]~="event" and r[5]~="optional" and r[5]~="rare") then return end
         seen[r[1]]=true
     end
     return rows
@@ -47,9 +47,9 @@ local function acquire(index,paper)
         local r=self.record
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
         GameTooltip:SetText(r[1]..". "..r[2],1,.82,.35)
-        GameTooltip:AddLine(r[5]=="event" and "Bridge event" or "Boss encounter",.9,.9,.9)
+        GameTooltip:AddLine(r[5]=="event" and "Bridge event" or r[5]=="optional" and "Optional encounter" or r[5]=="rare" and "Rare encounter" or "Boss encounter",.9,.9,.9)
         if self.done then GameTooltip:AddLine("Defeated this visit",.7,.7,.7) end
-        GameTooltip:AddLine("Approximate encounter location",.8,.8,.8)
+        GameTooltip:AddLine("Approximate Forever encounter location",.8,.8,.8)
         GameTooltip:Show()
     end)
     pin:SetScript("OnLeave",function(self) if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
@@ -72,11 +72,11 @@ function S.RefreshBossMarkers()
             pin.record=r
             pin.done=current==c.gameID and defeated[c.gameID] and defeated[c.gameID][r[2]]==true
             pin:ClearAllPoints(); pin:SetPoint("CENTER",c.paper,"TOPLEFT",x,y); pin:SetSize(size,size)
-            pin.ring:SetDesaturated(pin.done==true or r[5]~="event")
+            pin.ring:SetDesaturated(pin.done==true or r[5]==nil)
             if pin.done then pin.ring:SetVertexColor(.48,.48,.48); pin.number:SetTextColor(.8,.8,.8)
-            elseif r[5]=="event" then pin.ring:SetVertexColor(1,.88,.55); pin.number:SetTextColor(1,.92,.65)
+            elseif r[5]~=nil then pin.ring:SetVertexColor(1,.88,.55); pin.number:SetTextColor(1,.92,.65)
             else pin.ring:SetVertexColor(1,.33,.25); pin.number:SetTextColor(1,.94,.8) end
-            pin.number:SetText(tostring(r[1])); pin.number:SetScale(size/26)
+            pin.number:SetText(tostring(r[1])); pin.number:SetScale(size/24)
             pin:Show()
         end
     end

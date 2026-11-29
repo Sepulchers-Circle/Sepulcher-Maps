@@ -107,15 +107,15 @@ assert(not S.TravelProject(101,0,.3,.4))
 print("Continent-to-zone, nested city, parent/child and out-of-bounds marker regression tests passed")
 
 local ax,ay,size,icon,font,ring=S.TravelPinGeometry(1000,600,1,.25,.75)
-assert(ax==250 and ay==-450 and size==42 and icon==29 and font==1 and ring==36)
+assert(ax==250 and ay==-450 and size==24 and icon==16 and font==.8 and ring==20)
 local bx,by,s2,i2,f2,r2=S.TravelPinGeometry(1000,600,2,.25,.75)
-assert(bx==ax and by==ay and s2*2==42 and i2*2==29 and f2*2==1 and r2*2==36)
+assert(bx==ax and by==ay and s2*2==24 and i2*2==16 and f2*2==.8 and r2*2==20)
 assert(not S.TravelPinGeometry(1000,600,0,.25,.75))
 assert(#S.GroupTravelRecords({{x=.1,y=.1},{x=.139,y=.1}},1000,600,40)==1)
 assert(#S.GroupTravelRecords({{x=.1,y=.1},{x=.141,y=.1}},1000,600,40)==2)
 
 -- Size selection scales all marker geometry, with safe migration fallback.
-for _,v in ipairs({{"small",34,23,29,.8},{"medium",42,29,36,1},{"large",50,35,44,1.2},{"invalid",42,29,36,1}}) do
+for _,v in ipairs({{"small",20,12,16,.65},{"medium",24,16,20,.8},{"large",28,20,24,1},{"invalid",24,16,20,.8}}) do
     S.db.travelPinSize=v[1]
     local x,y,hit,icon,font,ring=S.TravelPinGeometry(1000,600,2,.25,.75)
     assert(x==250 and y==-450 and hit*2==v[2] and icon*2==v[3] and ring*2==v[4] and font*2==v[5])
@@ -128,3 +128,10 @@ assert(S.TravelGroupFaction({items={alliance,horde}})=="Neutral")
 assert(S.TravelGroupFaction({items={rec("boat","Neutral")}})=="Neutral")
 assert(S.TravelGroupFaction({items={horde,rec("dungeon",nil)}})=="Neutral")
 assert(S.TravelGroupFaction({items={rec("boat",nil)}})=="Neutral")
+
+assert(not S.ShowFactionMarker("Alliance","Horde",false))
+assert(not S.ShowFactionMarker("Horde","Alliance",false))
+assert(S.ShowFactionMarker("Alliance","Horde",true))
+assert(S.ShowFactionMarker("Horde","Horde",false))
+assert(S.ShowFactionMarker("Neutral","Horde",false))
+assert(S.ShowFactionMarker("Alliance",nil,false))

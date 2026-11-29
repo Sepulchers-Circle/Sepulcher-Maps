@@ -51,7 +51,7 @@ function map:EnumeratePinsByTemplate(template) if template=='FlightPointPinTempl
 C_TaxiMap={GetTaxiNodesForMap=function()return {{nodeID=1,name='Native API node',position=CreateVector2D(.3,.4),faction=2,isUndiscovered=false,atlasName='TaxiNode_Alliance'}}end}
 S.RefreshTravelPins(true);assert(#frames==1 and frames[1].shown and frames[1].group.items[1].title=='Native API node')
 local pin=frames[1]
-assert(pin.ring.width==36 and pin.ring.height==36 and pin.icon.width==29 and pin.icon.height==29)
+assert(pin.ring.width==20 and pin.ring.height==20 and pin.icon.width==16 and pin.icon.height==16)
 for _,tex in ipairs({pin.ring,pin.icon}) do
     assert(tex.point[1]=='CENTER' and tex.point[2]==pin and tex.point[3]=='CENTER' and tex.point[4]==nil)
 end
@@ -59,15 +59,15 @@ local uv=pin.ring.coords
 assert(uv[1]==1/32 and uv[2]==31/32 and uv[3]==1/32 and uv[4]==31/32)
 local px,py=pin.point[4],pin.point[5]
 zoom=2; S.RefreshTravelPins()
-assert(pin.ring.width==18 and pin.icon.width==14.5 and pin.point[4]==px and pin.point[5]==py)
+assert(pin.ring.width==10 and pin.icon.width==8 and pin.point[4]==px and pin.point[5]==py)
 zoom=1; S.RefreshTravelPins()
 S.db.travelPinSize="small"; S.RefreshTravelPins()
-assert(pin.ring.width==29 and pin.icon.width==23 and pin.width==34)
+assert(pin.ring.width==16 and pin.icon.width==12 and pin.width==20)
 assert(pin.point[4]==px and pin.point[5]==py)
 S.db.travelPinSize="large"; S.RefreshTravelPins()
-assert(pin.ring.width==44 and pin.icon.width==35 and pin.width==50)
+assert(pin.ring.width==24 and pin.icon.width==20 and pin.width==28)
 zoom=2; S.RefreshTravelPins()
-assert(pin.ring.width==22 and pin.icon.width==17.5 and pin.point[4]==px and pin.point[5]==py)
+assert(pin.ring.width==12 and pin.icon.width==10 and pin.point[4]==px and pin.point[5]==py)
 zoom=1; S.db.travelPinSize="medium"; S.RefreshTravelPins()
 C_TaxiMap.GetTaxiNodesForMap=function()return {}end;S.RefreshTravelPins(true);assert(frames[1].group.items[1].title=='Fallback')
 local group={x=.3,y=.4,items={{x=.3,y=.4,dungeons={{70,'Dungeon',false}}}}}
@@ -78,13 +78,16 @@ local selected
 function map:SetMapID(id) selected=id end
 MenuUtil={CreateContextMenu=function(owner,build)build(owner,{CreateTitle=function()end,CreateButton=function(_,name,cb)if name=='City — map' then cb() end end})end}
 S.OpenTravelGroup(group,{});assert(selected==43)
-local x,y,size,icon,font,ring=S.TravelPinGeometry(1000,600,2,.25,.75);assert(x==250 and y==-450 and size==21 and icon==14.5 and font==.5 and ring==18)
+local x,y,size,icon,font,ring=S.TravelPinGeometry(1000,600,2,.25,.75);assert(x==250 and y==-450 and size==12 and icon==8 and font==.4 and ring==10)
 S.db.flightPins=false;S.db.transportPins=true
 S.TravelStops={{"boat","Port","Destination","Alliance",nil,.3,.4,map=42}}
 S.RefreshTravelPins(true)
 assert(pin.ring.desaturated and pin.ring.color[3]==1 and pin.ring.color[1]==.28 and pin.letter.color[3]==1)
 S.TravelStops[1][4]="Horde"; S.RefreshTravelPins(true)
+assert(not pin.shown)
+S.db.showOppositeFaction=true; S.RefreshTravelPins(); assert(pin.shown)
 assert(pin.ring.desaturated and pin.ring.color[1]==1 and pin.ring.color[2]==.25)
+S.db.showOppositeFaction=false; S.RefreshTravelPins(); assert(not pin.shown)
 S.TravelStops[1][4]="Neutral"; S.RefreshTravelPins(true)
 assert(not pin.ring.desaturated and pin.ring.color[1]==1 and pin.ring.color[2]==1 and pin.ring.color[3]==1)
 S.Blocked=function()return true end; S.ViewBlocked=function()return false end

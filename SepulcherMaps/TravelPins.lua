@@ -2,9 +2,9 @@ local _, S = ...
 local pins, records = {}, {}
 local cachedMap, cachedSettings
 local presets = {
-    small={hit=34,icon=23,ring=29,spacing=32,font=.8},
-    medium={hit=42,icon=29,ring=36,spacing=40,font=1},
-    large={hit=50,icon=35,ring=44,spacing=49,font=1.2},
+    small={hit=20,icon=12,ring=16,spacing=19,font=.65},
+    medium={hit=24,icon=16,ring=20,spacing=23,font=.8},
+    large={hit=28,icon=20,ring=24,spacing=27,font=1},
 }
 local function preset()
     return presets[S.db and S.db.travelPinSize or "medium"] or presets.medium
@@ -16,6 +16,12 @@ local function invoke(fn,...)
     if type(fn)~="function" then return end
     local ok,a,b,c,d=pcall(fn,...)
     if ok and safe(a) and safe(b) and safe(c) and safe(d) then return a,b,c,d end
+end
+-- Unknown player affiliation cannot establish an opposing faction.
+function S.ShowFactionMarker(marker,player,showOpposite)
+    if showOpposite==true then return true end
+    if player~="Alliance" and player~="Horde" then return true end
+    return (marker~="Alliance" and marker~="Horde") or marker==player
 end
 local function xy(p)
     if not p or not safe(p) then return end
@@ -277,7 +283,7 @@ local function collectFlights(id)
     local reported={}
     for _,n in ipairs(nodes) do
         if safe(n) and type(n)=="table" and S.Number(n.nodeID) then reported[n.nodeID]=true end
-        if safe(n) and type(n)=="table" and S.Number(n.nodeID) and not existing[n.nodeID] and S.Number(n.faction) and (n.faction==0 or n.faction==1 and faction=="Horde" or n.faction==2 and faction=="Alliance") then
+        if safe(n) and type(n)=="table" and S.Number(n.nodeID) and not existing[n.nodeID] and S.Number(n.faction) and (n.faction==0 or n.faction==1 and S.ShowFactionMarker("Horde",faction,S.db.showOppositeFaction) or n.faction==2 and S.ShowFactionMarker("Alliance",faction,S.db.showOppositeFaction)) then
             local x,y=xy(n.position)
             if x and safe(n.name) and type(n.name)=="string" then
                 local detail="Flight master"
@@ -291,7 +297,7 @@ local function collectFlights(id)
     local _,class=invoke(UnitClass,"player")
     for _,n in ipairs(S.FlightReferenceNodes or {}) do
         local node,name,continent,x,y,side,onlyClass=n[1],n[2],n[3],n[4],n[5],n[6],n[7]
-        if not existing[node] and not reported[node] and (side==3 or side==1 and faction=="Alliance" or side==2 and faction=="Horde") and (not onlyClass or class==onlyClass) then
+        if not existing[node] and not reported[node] and (side==3 or side==1 and S.ShowFactionMarker("Alliance",faction,S.db.showOppositeFaction) or side==2 and S.ShowFactionMarker("Horde",faction,S.db.showOppositeFaction)) and (not onlyClass or class==onlyClass) then
             local u,v=S.TravelProject(id,continent,x,y)
             if u then
                 add("flight",u,v,name,"Flight master · reference location; discovery unknown")
@@ -342,8 +348,10 @@ local function collect(id)
     records={}
     collectFlights(id)
     if S.db.transportPins then
+        local faction=invoke(UnitFactionGroup,"player")
         for _,v in ipairs(S.TravelStops) do
-            local x,y=S.TravelProject(id,v[5],v[6],v[7],v.map)
+            local x,y
+            if S.ShowFactionMarker(v[4],faction,S.db.showOppositeFaction) then x,y=S.TravelProject(id,v[5],v[6],v[7],v.map) end
             if x then add(v[1],x,y,labels[v[1]]..": "..v[2],"Goes to: "..v[3].."\nIntended faction: "..v[4],nil,v[4]) end
         end
     end
@@ -474,7 +482,7 @@ function S.RefreshTravelPins(force)
     if not S.map or not S.db or not S.map:IsShown() or S.ViewBlocked() or (S.InstanceFloorVisible and S.InstanceFloorVisible()) or (not S.db.transportPins and not S.db.entrancePins and not S.db.flightPins) then S.HideTravelPins(); return end
     local id=S.map:GetMapID()
     if not S.Number(id) then S.HideTravelPins(); return end
-    local settings=tostring(S.db.transportPins)..tostring(S.db.entrancePins)..tostring(S.db.flightPins)
+    local settings=tostring(S.db.transportPins)..tostring(S.db.entrancePins)..tostring(S.db.flightPins)..tostring(S.db.showOppositeFaction)..tostring(invoke(UnitFactionGroup,"player"))
     if force or id~=cachedMap or settings~=cachedSettings then
         collect(id); cachedMap,cachedSettings=id,settings
     end

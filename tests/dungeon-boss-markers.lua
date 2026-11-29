@@ -11,7 +11,7 @@ local rows=S.BossRows(3039,floor)
 assert(#rows==6 and rows[5][5]=="event" and rows[6][2]=="Overlord Mugg")
 assert(not S.BossRows(36,floor) and not S.BossRows(3039,{}))
 local x,y,size=S.BossGeometry(1000,600,.325,.676,"small")
-assert(x==325 and math.abs(y+405.6)<.001 and size==20)
+assert(x==325 and math.abs(y+405.6)<.001 and size==14)
 assert(not S.BossGeometry(0,600,.5,.5,"medium"))
 local edit,visible,gameID=false,true,3039
 S.ViewBlocked=function()return edit end
@@ -43,12 +43,12 @@ local paper=widget()
 S.StartBossMarkers(paper,3039,floor)
 assert(#frames==6 and frames[1].shown and frames[5].shown)
 local p=frames[1]
-assert(p.parent==paper and p.width==26 and p.number.text=="1")
+assert(p.parent==paper and p.width==18 and p.number.text=="1")
 assert(p.ring.desat and not frames[5].ring.desat)
 assert(math.abs(p.point[4]-195)<.001 and math.abs(p.point[5]+270.4)<.001)
 paper:SetSize(1200,800);S.RefreshBossMarkers()
-assert(math.abs(p.point[4]-390)<.001 and p.width==26)
-S.db.travelPinSize="large"; S.RefreshBossMarkers(); assert(p.width==32)
+assert(math.abs(p.point[4]-390)<.001 and p.width==18)
+S.db.travelPinSize="large"; S.RefreshBossMarkers(); assert(p.width==22)
 S.BossEncounterEnded("Slavecrusher Grox",0);assert(not p.done)
 S.BossEncounterEnded(secret,1);assert(not p.done)
 S.BossEncounterEnded("Slavecrusher Grox",secret);assert(not p.done)
@@ -64,3 +64,15 @@ S.StartBossMarkers(paper,36,floor);assert(not p.shown)
 S.StartBossMarkers(paper,3039,floor);assert(#frames==6 and p.shown)
 visible=false;S.RefreshBossMarkers();assert(not p.shown)
 print("Boss dataset identity, geometry, combat, defeat state, toggles and cleanup passed")
+
+assert(loadfile("SepulcherMaps/InstanceFloorData.lua"))("SM",S)
+local imported,matched=0,0
+for _,source in ipairs({S.InstanceFloorData,S.InstanceMinimapData}) do
+ for id,floors in pairs(source) do
+  if id~=3039 then for _,f in ipairs(floors) do
+   if f.bossMapKey then local rows=assert(S.BossRows(id,f)); imported=imported+#rows; matched=matched+1; assert(not S.BossRows(3039,f)) end
+  end end
+ end
+end
+assert(imported==198 and matched==56)
+print("Forever encounter coverage and floor identity validated")
