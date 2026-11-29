@@ -13,7 +13,7 @@ import time
 import math
 
 TITLE = 'Sepulchers Circle - Update Companion'
-VERSION = '0.4.4'
+VERSION = '0.4.5'
 APP_ID = 'sepulchers-circle-update-companion'
 CHECK_COOLDOWN = 60
 
@@ -103,24 +103,8 @@ def kdialog_fallback():
     c = config()
     path = c.get('addons', '')
     channel = c.get('channel', 'development')
-    state = 'Ready'
+    state = 'Ready — check manually'
     cooldown = CheckCooldown()
-    # Same one-shot launch behavior as GTK. No automatic repeat or install.
-    try:
-        if path:
-            path = valid_path(path)
-            code, out = execute(path, channel, False)
-            state, latest = result_text(code, out)
-            state += '\nAddon updates: ' + latest
-    except (OSError, ValueError):
-        state = 'Choose a valid game folder, then check for updates.'
-    try:
-        code, out = companion_action()
-        m = re.search(r'^Companion version: (.+)$', out, re.M)
-        state += '\nCompanion: ' + ('check failed' if code else ('v'+m[1] if m else 'no release published'))
-    except OSError:
-        state += '\nCompanion check failed'
-    cooldown.completed()
     while True:
         remaining = cooldown.remaining()
         cooldown_text = f'\nCheck cooldown: {remaining}s' if remaining else ''
@@ -287,14 +271,14 @@ def desktop():
     buf = g('text_view_get_buffer',P,P)(view); textset = g('text_buffer_set_text',None,P,S,I)
     textset(buf,s('Activity log. No files are replaced until you confirm an installation.'),-1)
     foot = boxnew(0,8); pack(root,foot,0,0,0)
-    pack(foot,label('v0.4.4  ·  No background service','muted'),1,1,0)
+    pack(foot,label('v0.4.5  ·  No background service','muted'),1,1,0)
     shortcut = btn('Add app-menu shortcut',foot)
     # GTK theme stylesheet; preserves native controls and keyboard navigation.
     css = g('css_provider_new',P)()
     style = b'''window, dialog, messagedialog {background:#202326;color:#e9e6df;} label {color:#e9e6df;} #headline {font-size:27px;font-weight:700;} #eyebrow {font-size:11px;font-weight:700;letter-spacing:1px;color:#d8b576;} #muted {color:#b9bdc1;} #section {font-weight:700;} #version_card {background:#2c3034;border:1px solid #41464a;border-radius:7px;padding:12px;} #version {font-size:18px;font-weight:700;} button {background-image:none;background-color:#34393e;color:#e9e6df;border:1px solid #525960;box-shadow:none;text-shadow:none;} button:hover {background-color:#42494f;} button:disabled {opacity:.5;} entry {background:#171a1d;color:#e9e6df;border-color:#525960;box-shadow:none;} #primary {background-image:none;background-color:#a67c36;color:#fff;border-color:#c8a35e;font-weight:700;} #primary:hover {background-color:#bb9047;} #primary:disabled {opacity:.5;} #activity text {background:#171a1d;color:#c3c8cd;} #activity {font-family:monospace;font-size:11px;padding:8px;}'''
     g('css_provider_load_from_data',B,P,S,C.c_ssize_t,P)(css,style,-1,None)
     screen = g('widget_get_screen',P,P)(window); g('style_context_add_provider_for_screen',None,P,P,U)(screen,css,600)
-    busy = False; companion_available=False; startup_companion_pending=False
+    busy = False; companion_available=False
     cooldown = CheckCooldown()
     cooldown_source = 0
     button_text = g('button_set_label',None,P,S)
@@ -332,22 +316,18 @@ def desktop():
         try: labelset(values[0],s(installed(valid_path(getpath()))))
         except ValueError: labelset(values[0],s('Not configured'))
     def finish(code,out,path):
-        nonlocal busy,startup_companion_pending
+        nonlocal busy
         busy=False; spinner_stop(spin)
         for w in (pathentry,browse,development,stable,check,install,cc,cu): sensitive(w,1)
         sensitive(cu,companion_available)
         status,latest=result_text(code,out); labelset(state,s(status)); labelset(values[1],s(latest)); textset(buf,s(out or status),-1); refresh()
-        if startup_companion_pending:
-            startup_companion_pending=False
-            companion_begin(startup=True)
-        else:
-            start_cooldown()
-    def begin(apply=False,quiet=False):
+        start_cooldown()
+    def begin(apply=False):
         nonlocal busy
-        if busy or (not apply and not quiet and cooldown.remaining()): return
+        if busy or (not apply and cooldown.remaining()): return
         try: path=valid_path(getpath())
         except ValueError as e:
-            if not quiet: message(str(e))
+            message(str(e))
             return
         if apply and not message('Close WoW completely before installing.\n\nInstall available updates for all managed installed addons?',True): return
         entry_set(pathentry,s(path)); busy=True; spinner_start(spin)
@@ -359,9 +339,9 @@ def desktop():
             except Exception as e: code,out=1,str(e)
             later(lambda:finish(code,out,path))
         threading.Thread(target=work,daemon=True).start()
-    def companion_begin(apply=False,startup=False):
+    def companion_begin(apply=False):
         nonlocal busy
-        if busy or (not apply and not startup and cooldown.remaining()): return
+        if busy or (not apply and cooldown.remaining()): return
         if apply and not message('Install the latest verified companion release and restart this application? Your addon and settings will be preserved.',True): return
         busy=True; spinner_start(spin)
         for w in (pathentry,browse,development,stable,check,install,cc,cu): sensitive(w,0)
@@ -429,10 +409,6 @@ def desktop():
     if os.environ.get('SC_GUI_SMOKE_TEST') == '1':
         # For automated Xvfb tests only.
         cb=C.CFUNCTYPE(B,P)(lambda _: (destroy(window),0)[1]); callbacks.append(cb); timeout(1,C.cast(cb,P),None)
-    elif getpath():
-        try: valid_path(getpath()); startup_companion_pending=True; later(lambda:begin(quiet=True))
-        except ValueError: later(lambda:companion_begin(startup=True))
-    else: later(lambda:companion_begin(startup=True))
     g('main',None)()
 
 

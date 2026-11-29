@@ -41,3 +41,6 @@ Supersedes v0.4.2 monitoring: the checkbox, periodic scheduler and CLI watch opt
 
 ## Companion v0.4.4 — manual check cooldown
 Both check buttons share a local 60-second cooldown following completed operations, including startup and failures. Countdown expiration only re-enables buttons; never polls. Confirmed installs are still immediate. KDE fallback enforces the same check interval. Also removes duplicated GUI source left by the unpublished v0.4.3 build; no validation skipped.
+
+## Companion v0.4.5 — manual-only networking
+Removes all automatic GUI launch/restart checks in GTK and KDE. Checks and confirmed installs are explicit. Metadata requests expire after 10 seconds; asset downloads are paced at 256 KiB/s with a 180-second total deadline. Connection/TLS timeouts are 5 seconds, response headers 8 seconds. Existing verification and local cooldown are preserved. Application read pacing is not a system-wide bandwidth guarantee; live connection testing is outstanding.

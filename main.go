@@ -35,7 +35,7 @@ var bootstrap []byte
 
 const bootstrapVersion = "0.1.0-alpha.5"
 
-var client = &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+var client = &http.Client{Transport: companionTransport(), CheckRedirect: func(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 || req.URL.Scheme != "https" {
 		return errors.New("unsafe or excessive redirect")
 	}
@@ -177,7 +177,15 @@ func selectAddonRelease(rs []release, channel string, addon addonSpec) (version,
 	return best, selected, found
 }
 func get(url string, limit int64) ([]byte, error) {
-	req, e := http.NewRequest("GET", url, nil)
+	return getWithPolicy(url, limit, false)
+}
+func download(url string, limit int64) ([]byte, error) {
+	return getWithPolicy(url, limit, true)
+}
+func getWithPolicy(url string, limit int64, assetDownload bool) ([]byte, error) {
+	ctx, cancel := requestContext(assetDownload)
+	defer cancel()
+	req, e := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if e != nil {
 		return nil, e
 	}
@@ -196,7 +204,11 @@ func get(url string, limit int64) ([]byte, error) {
 	if res.Request.URL.Scheme != "https" {
 		return nil, errors.New("non-HTTPS response")
 	}
-	b, e := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	var body io.Reader = res.Body
+	if assetDownload {
+		body = &pacedReader{source: body, wait: func(d time.Duration) error { return waitForRead(ctx, d) }}
+	}
+	b, e := io.ReadAll(io.LimitReader(body, limit+1))
 	if e != nil {
 		return nil, e
 	}
@@ -509,7 +521,7 @@ func checkOne(c config, apply bool, reader *bufio.Reader, addon addonSpec) error
 	}
 	data := bootstrap
 	if !local {
-		data, e = get(a.URL, maxArchive)
+		data, e = download(a.URL, maxArchive)
 		if e != nil {
 			return e
 		}

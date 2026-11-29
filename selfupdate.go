@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-const companionVersion = "0.4.4"
+const companionVersion = "0.4.5"
 const companionPrefix = "companion-v"
 
 var digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -120,7 +120,7 @@ func companionUpdate(apply bool) error {
 		fmt.Println("Companion update available.")
 		return nil
 	}
-	b, e := get(a.URL, maxArchive)
+	b, e := download(a.URL, maxArchive)
 	if e != nil {
 		return e
 	}
