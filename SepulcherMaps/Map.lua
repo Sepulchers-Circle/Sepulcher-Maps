@@ -12,6 +12,9 @@ function S.Button(parent,text,width)
     local b = CreateFrame("Button",nil,parent,"UIPanelButtonTemplate")
     b:SetSize(width or 26,22); b:SetText(text or ""); return b
 end
+local function nativeBlocked(frame)
+    return S.Blocked() or (S.NativeMutationBlocked and S.NativeMutationBlocked(frame)) or false
+end
 local function minimized()
     if S.NativeOwnsWindow(S.map) then return false end
     if S.map.IsMaximized and S.map:IsMaximized() then return false end
@@ -60,18 +63,18 @@ local function boundedSize(w,h)
 end
 local function fitCanvas()
     local m=S.map
-    if not m or not m:IsShown() or S.Blocked() then return end
+    if not m or not m:IsShown() or nativeBlocked(m) or nativeBlocked(m:GetCanvasContainer()) then return end
     S.ResetMapZoom(m)
 end
 local function setWindowSize(w,h)
-    local m=S.map; w,h=boundedSize(w,h)
+    local m=S.map; if nativeBlocked(m) then return end; w,h=boundedSize(w,h)
     if math.abs(m:GetWidth()-w)<.5 and math.abs(m:GetHeight()-h)<.5 then return end
     m:SetSize(w,h)
     if m.OnFrameSizeChanged then m:OnFrameSizeChanged() end
     fitCanvas()
 end
 local function layout()
-    if S.Blocked() or not S.map:IsShown() then return end
+    if nativeBlocked(S.map) or not S.map:IsShown() then return end
     local m=S.map
     if not minimized() then return end
     if not S.db.movable then return end
@@ -85,7 +88,7 @@ local function layout()
     end
 end
 function S.ResetLayout()
-    if S.Blocked() or S.NativeOwnsWindow(S.map) then return end
+    if nativeBlocked(S.map) or S.NativeOwnsWindow(S.map) then return end
     local m=S.map
     S.db.size,S.db.position=nil,nil
     m:SetUserPlaced(false)
@@ -99,9 +102,8 @@ end
 local generation=0
 local function scheduleFit()
     generation=generation+1; local ticket=generation; local m=S.map; local id=m:GetMapID()
-    -- Native SetMapID refreshes the canvas before OnMapChanged. Reset immediately,
-    -- and once after layout has settled, never restore a previously stored view.
-    fitCanvas()
+    -- Do not write native canvas state synchronously from Blizzard's hooks.
+    -- Reset only after the current native call stack has unwound.
     C_Timer.After(0,function()
         if ticket~=generation or not m:IsShown() or S.Blocked() or m:GetMapID()~=id then return end
         fitCanvas()
@@ -127,14 +129,15 @@ function S.Apply()
     if S.toolbar then S.toolbar:Show() end
     local zoom=S.baseZoom
     if not S.customWheel and S.db.smoothZoom then zoom=MAP_CANVAS_MOUSE_WHEEL_ZOOM_BEHAVIOR_FULL or S.baseZoom end
-    if not S.Blocked() then
+    if not nativeBlocked(m) and not nativeBlocked(m:GetCanvasContainer()) then
         if not S.db.smoothZoom then S.RemoveZoomExtension(m:GetCanvasContainer()) end
         if zoom and m.SetMouseWheelZoomMode then m:SetMouseWheelZoomMode(zoom) end
         -- Fade the artwork container only; buttons and text remain readable.
         m:GetCanvasContainer():SetAlpha(S.db.opacity)
     end
+    if S.moving and S.moveButton and not S.moveButton:IsShown() and not nativeBlocked(m) and S.StopNativeMove then S.StopNativeMove() end
     if S.moveButton then
-        local show=not S.Blocked() and S.db.movable and minimized()
+        local show=not nativeBlocked(m) and S.db.movable and minimized()
         if show and S.RaiseResizeHandle then S.RaiseResizeHandle() end
         S.moveButton:SetShown(show); S.resizeButton:SetShown(show)
     end
@@ -159,8 +162,9 @@ function S.InitMap(map)
     local move=CreateFrame("Button",nil,map); move:SetHeight(22)
     move:SetPoint("TOPLEFT",map,"TOPLEFT",80,-2); move:SetPoint("TOPRIGHT",map,"TOPRIGHT",-70,-2)
     move:SetFrameLevel(map:GetFrameLevel()+30); move:RegisterForDrag("LeftButton"); S.moveButton=move
-    move:SetScript("OnDragStart",function() if not S.Blocked() and S.db.movable and minimized() then map:SetMovable(true); map:StartMoving(); S.moving=true end end)
-    local function stopMove() if S.moving then map:StopMovingOrSizing(); S.moving=false; if not S.Blocked() then map:SetUserPlaced(false); capturePosition() end end end
+    move:SetScript("OnDragStart",function() if not nativeBlocked(map) and S.db.movable and minimized() then map:SetMovable(true); map:StartMoving(); S.moving=true end end)
+    local function stopMove() if S.moving and not nativeBlocked(map) then map:StopMovingOrSizing(); S.moving=false; map:SetUserPlaced(false); capturePosition() end end
+    S.StopNativeMove=stopMove
     move:SetScript("OnDragStop",stopMove); move:SetScript("OnHide",stopMove)
     -- WorldMapFrame.BorderFrame has HIGH strata in Forever. A handle
     -- inheriting the map's lower strata can be visible underneath yet
@@ -193,14 +197,14 @@ function S.InitMap(map)
         self:SetScript("OnUpdate",nil)
         if startX~=nil then
             startX=nil
-            if not S.Blocked() and S.db.movable and minimized() then
+            if not nativeBlocked(map) and S.db.movable and minimized() then
                 S.db.size={w=map:GetWidth(),h=map:GetHeight()}; capturePosition()
                 fitCanvas()
             end
         end
     end
     resize:SetScript("OnMouseDown",function(self,button)
-        if button~="LeftButton" or S.Blocked() or not S.db.movable or not minimized() then return end
+        if button~="LeftButton" or nativeBlocked(map) or not S.db.movable or not minimized() then return end
         local left,top=map:GetLeft(),map:GetTop()
         local r=ratio(); local ul,ut=UIParent:GetLeft(),UIParent:GetTop()
         local x,y=GetCursorPosition(); local w,h=map:GetSize()
@@ -210,7 +214,7 @@ function S.InitMap(map)
         map:ClearAllPoints(); map:SetPoint("TOPLEFT",UIParent,"TOPLEFT",left-ul/r,top-ut/r)
         startX,startY,startW,startH,elapsed=x,y,w,h,0
         self:SetScript("OnUpdate",function(b,dt)
-            if S.Blocked() or not S.db.movable or not minimized() or (IsMouseButtonDown and not IsMouseButtonDown("LeftButton")) then stopResize(b); return end
+            if nativeBlocked(map) or not S.db.movable or not minimized() or (IsMouseButtonDown and not IsMouseButtonDown("LeftButton")) then stopResize(b); return end
             elapsed=elapsed+dt; if elapsed<.025 then return end; elapsed=0
             local x,y=GetCursorPosition(); local effective=map:GetEffectiveScale()
             local minW,minH,maxW,maxH=windowBounds()
@@ -229,7 +233,7 @@ function S.InitMap(map)
         if S.HideInstanceFloor then S.HideInstanceFloor(true) end
         if S.HideZoneLevels then S.HideZoneLevels() end
         if S.HideTravelPins then S.HideTravelPins() end
-        if not S.Combat() then
+        if not nativeBlocked(map) and not nativeBlocked(canvas) then
             S.RemoveZoomExtension(canvas)
             if S.baseZoom and map.SetMouseWheelZoomMode then map:SetMouseWheelZoomMode(S.baseZoom) end
             canvas:SetAlpha(S.baseAlpha or 1)
@@ -245,12 +249,11 @@ function S.InitMap(map)
     if map.OnMapChanged then hooksecurefunc(map,"OnMapChanged",function() if S.mapOpen and map:IsShown() then scheduleFit() end end) end
     if map.OnCanvasScaleChanged then hooksecurefunc(map,"OnCanvasScaleChanged",function() if S.RefreshWaypoint then S.RefreshWaypoint() end end) end
     if map.OnCanvasSizeChanged then hooksecurefunc(map,"OnCanvasSizeChanged",function() if S.RefreshWaypoint then S.RefreshWaypoint() end end) end
-    if map.UpdateSpacerFrameAnchoring then
-        hooksecurefunc(map,"UpdateSpacerFrameAnchoring",function()
-            if map:IsShown() and not S.Blocked() and minimized() and S.db.movable then setWindowSize(map:GetWidth(),map:GetHeight()) end
-        end)
-    end
     for _,method in ipairs({"Minimize","Maximize"}) do
-        if map[method] then hooksecurefunc(map,method,function() layout(); S.Apply(); if map:IsShown() then scheduleFit() end end) end
+        if map[method] then hooksecurefunc(map,method,function()
+            C_Timer.After(0,function()
+                if map:IsShown() and not S.EditActive() then layout(); S.Apply(); scheduleFit() end
+            end)
+        end) end
     end
 end

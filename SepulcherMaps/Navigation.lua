@@ -53,6 +53,9 @@ function S.FindNativeDungeon(gameID)
     local actual,_,_,uiMap=S.DungeonFromJournal(j)
     if actual==gameID and S.Number(uiMap) and isDungeon(mapInfo(uiMap)) and hasArt(uiMap) then return uiMap end
 end
+local function nativeBlocked(map)
+    return S.Blocked() or (S.NativeMutationBlocked and S.NativeMutationBlocked(map)) or false
+end
 local clickedReturn,clickedMap
 function S.OpenDungeonFromEntrance(gameID,raid,name,wing)
     if S.ViewBlocked() or not S.map or not S.map:IsShown() or not S.Number(gameID) then return false end
@@ -66,7 +69,7 @@ function S.OpenDungeonFromEntrance(gameID,raid,name,wing)
         return false
     end
     local id=S.FindNativeDungeon(gameID)
-    if id and not S.Blocked() then
+    if id and not nativeBlocked(S.map) then
         local previous=S.map:GetMapID()
         local ok=pcall(S.map.SetMapID,S.map,id)
         local shown=S.map:GetMapID()
@@ -91,7 +94,7 @@ function S.OpenPlayerDungeon(map)
         local current=map:GetMapID()
         if not safe(current) then return false end
         if current~=id then
-            if S.Blocked() then return false end -- no native map mutation during lockdown
+            if nativeBlocked(map) then return false end -- no native map mutation when protected
             local ok=pcall(map.SetMapID,map,id)
             if not ok then return false end
         end
@@ -113,7 +116,7 @@ end
 function S.InstallDungeonNavigation(map)
     if not map.AddCanvasClickHandler then return end
     map:AddCanvasClickHandler(function(m,button,x,y)
-        if button~="RightButton" or (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown()) or S.Blocked() then return false end
+        if button~="RightButton" or (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown()) or nativeBlocked(m) then return false end
         local current=m:GetMapID()
         if current==clickedMap and S.Number(clickedReturn) and clickedReturn~=current then
             local back=clickedReturn; clickedReturn,clickedMap=nil,nil
@@ -126,8 +129,9 @@ function S.InstallDungeonNavigation(map)
     end,50)
 end
 function S.ResetMapZoom(map)
-    if S.Blocked() then return end
+    if nativeBlocked(map) then return end
     local c=map:GetCanvasContainer()
+    if nativeBlocked(c) then return end
     local lo=S.ZoomBounds(c,false)
     if not lo or not c.InstantPanAndZoom then return end
     c:InstantPanAndZoom(lo,.5,.5,true)

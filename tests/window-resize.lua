@@ -80,3 +80,11 @@ S.db.instanceFloors=false;S.Apply();assert(hidden==1)
 blocked=false;S.Apply();assert(resize.shown)
 S.db.movable=false;S.Apply();assert(not resize.shown)
 print("Window resize bounds, frame strata, real drag lifecycle and ownership guards passed")
+
+-- Protected map frames must not be resized or expose native movement handles.
+S.db.movable=true
+S.NativeMutationBlocked=function(frame)return frame==map end
+S.Apply();assert(not resize.shown)
+resize.scripts.OnMouseDown(resize,"LeftButton");assert(not resize.scripts.OnUpdate)
+assert(map.w==900 and map.h==550)
+print("Protected native window guard passed")

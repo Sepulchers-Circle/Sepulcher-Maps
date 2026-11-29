@@ -186,36 +186,8 @@ function S.TravelGroupFaction(group)
     return faction or "Neutral"
 end
 local factionColors={Alliance={.28,.62,1},Horde={1,.25,.25}}
-local nativeHooks=setmetatable({}, {__mode="k"})
-local function journal(id)
-    return C_EncounterJournal and invoke(C_EncounterJournal.GetInstanceForGameMap,id)
-end
-local function nativeEntrance(map,entries)
-    -- Never suppress a dungeon simply because some unrelated marker is nearby.
-    -- Match the journal identity of a single dungeon, not distance.
-    if #entries~=1 or not map.EnumeratePinsByTemplate then return false end
-    local j=journal(entries[1][1])
-    if not S.Number(j) or j<=0 then return false end
-    for pin in map:EnumeratePinsByTemplate("DungeonEntrancePinTemplate") do
-        if pin:IsShown() and S.Number(pin.journalInstanceID) and pin.journalInstanceID==j and type(pin.OnMouseClickAction)=="function" then
-            if not nativeHooks[pin] and not S.Blocked() then
-                local ok=pcall(hooksecurefunc,pin,"OnMouseClickAction",function(self,button)
-                    if button~="LeftButton" or S.ViewBlocked() or not S.db.entrancePins or not S.map:IsShown() or not self:IsShown() then return end
-                    -- Native pins are pooled: resolve their current journal
-                    -- identity instead of capturing the initial dungeon.
-                    local gameID,name,raid=S.DungeonFromJournal(self.journalInstanceID)
-                    if gameID then
-                        local x,y=invoke(self.GetPosition,self)
-                        S.OpenTravelGroup({x=x,y=y,items={{x=x,y=y,dungeons={{gameID,name,raid}}}}},self)
-                    end
-                end)
-                if ok then nativeHooks[pin]=true end
-            end
-            if nativeHooks[pin] or S.Blocked() then return true end
-        end
-    end
-    return false
-end
+-- Do not hook Blizzard's pooled entrance pins. Custom markers own map-opening
+-- behavior, while Blizzard's pins retain their normal journal interactions.
 function S.TravelDungeonChoices(group)
     local result,seen={},{}
     for _,record in ipairs(group.items or {}) do
@@ -252,7 +224,7 @@ function S.OpenTravelGroup(group,owner)
             for _,city in ipairs(cities) do
                 local choice=city
                 root:CreateButton(choice[2].." — map",function()
-                    if not S.Blocked() and S.map:IsShown() and not S.InstanceFloorVisible() and S.Number(origin) and S.Number(S.map:GetMapID()) and S.map:GetMapID()==origin then S.map:SetMapID(choice[1]) end
+                    if not S.Blocked() and not (S.NativeMutationBlocked and S.NativeMutationBlocked(S.map)) and S.map:IsShown() and not S.InstanceFloorVisible() and S.Number(origin) and S.Number(S.map:GetMapID()) and S.map:GetMapID()==origin then S.map:SetMapID(choice[1]) end
                 end)
             end
             for _,d in ipairs(list) do
@@ -359,7 +331,7 @@ local function collect(id)
     if S.db.entrancePins then
         for _,v in ipairs(S.TravelInstances) do
             local x,y=S.TravelProject(id,v[1],v[2],v[3],v.map)
-            if x and not nativeEntrance(S.map,v[4]) then
+            if x then
                 local list,raid={},true
                 for _,d in ipairs(v[4]) do
                     if not d[3] then raid=false end

@@ -8,7 +8,7 @@ function S.InitSettings()
     local title=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); title:SetPoint("TOPLEFT",12,-12); title:SetText("Sepulcher Maps")
     local close=S.Button(panel,"X",24); close:SetPoint("TOPRIGHT",-7,-7); close:SetScript("OnClick",function() panel:Hide() end)
     local checks={}
-    local labels={{"smoothZoom","Fast cursor zoom"},{"movable","Move and resize window"},{"waypoints","Personal waypoints"},{"zoneLevels","Zone level ranges"},{"instanceFloors","Dungeon floor plans"},{"transportPins","Transport locations"},{"flightPins","Flight masters (fallback)"},{"entrancePins","Dungeon and raid entrances"},{"floorMarkers","Dungeon player marker"},{"floorPartyMarkers","Dungeon party markers"},{"bossPins","Dungeon boss markers"},{"showOppositeFaction","Opposite-faction transport"}}
+    local labels={{"smoothZoom","Native full zoom"},{"movable","Move and resize window"},{"waypoints","Personal waypoints"},{"zoneLevels","Zone level ranges"},{"instanceFloors","Dungeon floor plans"},{"transportPins","Transport locations"},{"flightPins","Flight masters (fallback)"},{"entrancePins","Dungeon and raid entrances"},{"floorMarkers","Dungeon player marker"},{"floorPartyMarkers","Dungeon party markers"},{"bossPins","Dungeon boss markers"},{"showOppositeFaction","Opposite-faction transport"}}
     for i,entry in ipairs(labels) do
         local key,label=entry[1],entry[2]
         local check=CreateFrame("CheckButton",nil,panel,"UICheckButtonTemplate"); check:SetSize(24,24); check:SetPoint("TOPLEFT",9,-32-(i-1)*27)

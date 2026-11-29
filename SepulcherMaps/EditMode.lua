@@ -14,6 +14,18 @@ end
 -- Addon-owned presentation is distinct from native window mutations.
 function S.ViewBlocked() return S.EditActive() end
 function S.Blocked() return S.Combat() or S.ViewBlocked() end
+-- Native map mutations are optional presentation, never secure actions.
+-- A protected/forbidden frame or unreadable protection state is not modified.
+function S.NativeMutationBlocked(frame)
+    if S.Blocked() or not frame then return true end
+    for _,method in ipairs({"IsProtected","IsForbidden"}) do
+        if type(frame[method])=="function" then
+            local ok,value=pcall(frame[method],frame)
+            if not ok or (issecretvalue and issecretvalue(value)) or value then return true end
+        end
+    end
+    return false
+end
 function S.NativeOwnsWindow(map)
     local m=EditModeManagerFrame
     if not m or not map then return false end
