@@ -47,3 +47,6 @@ Removes all automatic GUI launch/restart checks in GTK and KDE. Checks and confi
 
 ## Maps Alpha 18 — marker preferences and dungeon arrow compatibility
 Persistent Small/Medium/Large sizes for custom travel markers, faction-colored transport rings, and Classic player arrow texture compatibility for supported calibrated reference maps. Existing native Blizzard pins remain unchanged. Prior CI passed on the feature commit; release CI must pass again before publication. In-game marker tracking and combat map-opening issue remain unverified/unresolved, respectively. Companion version unchanged.
+
+## Maps Alpha 19 — calibrated styled dungeon navigation
+Krol’dok defaults to native reference geometry with warm styling and shared calibrated player marker rendering. Plain Reference and untracked Artwork remain selectable. The regenerated raster is not installed because landmark alignment is not verified. CI validation gates publication; live tracking is unverified. Companion unchanged.
