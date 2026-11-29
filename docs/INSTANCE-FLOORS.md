@@ -74,8 +74,8 @@ Alpha 29 also replaces the square with an original bundled outlined arrow textur
 ## Alpha 30 — smooth estimated player arrow
 Accepted position changes animate over 0.9 seconds at up to 30 visual updates/sec. Actual estimate cadence remains roughly 3.5 seconds; no extra navigation requests or fabricated movement. Large relocations snap, held combat positions remain stationary, and animations stop when no longer needed. Native tracking unchanged. Live validation pending.
 
-## Unreleased — quicker successful estimate rounds
+## Alpha 31 — quicker successful estimate rounds
 Nominal interval decreases from 3.5s to 2s with six readings at 0.25s polling, by reducing the successful idle gap from 2s to 0.5s. Failed rounds retain the longer delay. Visual transition is 0.4s. /sm player reports the observed interval between accepted fresh fixes. This increases navigation request frequency while the map is open and opt-in enabled, so live testing is required. Combat estimates remain paused; last-known display remains conditional on eligibility.
 
-## Unreleased — Warcraft-style arrow and optional facing
+## Alpha 31 — Warcraft-style arrow and optional facing
 Original blue-and-gold outlined arrow, with a separate grey held texture. When public GetPlayerFacing returns a finite readable heading, rotate using the exact floor geometry. If unavailable, the arrow is a location symbol only; tooltip explains this. Held markers remain non-directional. No new sampling or changes to native display safeguards.

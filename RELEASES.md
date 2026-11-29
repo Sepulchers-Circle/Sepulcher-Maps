@@ -86,3 +86,6 @@ Keep a fresh last known estimate visible as a grey LAST arrow during combat, res
 
 ## Maps Alpha 30 — smooth estimated marker motion
 Ease between accepted positions over 0.9 seconds at up to 30 visual updates/sec. No increase in sampling, no extrapolation, no combat navigation writes. Snap major relocations and held fixes; clean up animation handlers. Owner approved publication gated on CI. Companion unchanged.
+
+## Maps Alpha 31 — quicker updates and Warcraft-style arrow
+Successful estimate cooldown reduced to 0.5s (nominal 2s fix interval), 0.4s visual easing, observed interval diagnostics, blue-and-gold arrow with grey held art, and floor-projected readable facing. Facing unavailable means position-only marker; no inferred heading or live combat sampling. Combined feature CI passed (46277963493). Owner approved publication; release CI and live verification remain required. Companion unchanged.

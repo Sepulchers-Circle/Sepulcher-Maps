@@ -188,8 +188,10 @@ Use the Sepulchers Circle guild crest for the organization and the separate cart
 ## Smooth estimated marker motion (Alpha 30)
 - Owner reports Alpha 29 arrow works but moves in noticeable steps. Interpolate only between accepted estimated positions with a 0.9-second eased transition, capped at 30 visual updates/sec. No extrapolation, extra sampling, or combat animation. Large relocations and held transitions snap to the accepted fix. Stop callbacks on hide, floor change, or native tracking. Owner approved publication; CI and live validation required.
 
-## Faster estimated position updates (unreleased)
+## Faster estimated position updates (Alpha 31)
 - Alpha 30 owner reports animation works but estimates arrive slowly and do not track live during combat. Retain six-sample round, 0.25s polling and all validity/restore checks. Shorten successful round cooldown from 2s to 0.5s (nominal 2s fix interval for six samples); retain 2s cooldown after failed rounds. Report accepted-fix interval in /sm player. Shorten visual transition to 0.4s. More rounds mean more navigation requests during visible opt-in out-of-combat tracking; live responsiveness and UI impact must be tested. No live combat estimation, no new protected writes, no change to native display policy or last-known combat handling. Release requires owner approval.
 
-## Warcraft-style estimated arrow and optional heading (unreleased)
+## Warcraft-style estimated arrow and optional heading (Alpha 31)
 - Owner requests Warcraft-style arrow and facing. Replace original pointer art with original gold-bevelled blue inset and separate grey held texture. Project only ordinary readable GetPlayerFacing through the source world geometry to the displayed floor, including rotated affine references and aspect ratio. No heading reconstruction, minimap rotation extraction, movement-direction substitution or secret data. When facing is unavailable (documented instance restriction), fixed upright arrow is location-only and tooltip states this. No additional navigation calls or combat sampling; live verification required. Release requires approval.
+
+- Owner approved Alpha 31 publication. Combined feature CI passed (46277963493); release CI gates publication. Live estimate cadence, arrow appearance and readable heading still require verification. Combat estimation remains paused.
