@@ -39,7 +39,6 @@ known=true; C_UIFileAsset.IsKnownFile=function()error("unavailable")end; assert(
 print("Dungeon selection, public native asset validation, and missing/mismatched data tests passed")
 
 -- Lifecycle and user input test with a small mock of ordinary frame methods.
-local allowIllustration=false
 local function widget()
     local w={shown=true,width=600,height=400,h=0,v=0,scripts={},hooks={}}
     local methods={"SetPoint","ClearAllPoints","SetFrameLevel","SetBackdrop","SetBackdropColor","SetBackdropBorderColor","EnableMouse","EnableMouseWheel","SetJustifyH","SetWordWrap","SetTexCoord","SetDrawLayer","SetScrollChild","SetAllPoints","SetVertexColor"}
@@ -50,7 +49,7 @@ local function widget()
     function w:SetTexCoord(...)self.uv={...} end
     function w:SetScrollChild(child)self.child=child end
     function w:SetText(t)self.text=t end
-    function w:SetTexture(t)if type(t)=="string" and t:find("KroldokIllustrated",1,true) and not allowIllustration then return false end; self.texture=t; return true end
+    function w:SetTexture(t)assert(type(t)~="string" or not t:find("KroldokIllustrated",1,true)); self.texture=t; return true end
     function w:SetEnabled(b)self.enabled=b end
     function w:SetSize(a,b)self.width,self.height=a,b end
     function w:GetSize()return self.width,self.height end
@@ -146,15 +145,15 @@ assert(#S.InstanceMinimapData[3039][1].tiles==12)
 assert(#S.InstanceMinimapData[2959]==1)
 local before=#textures
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(S.InstanceFloorVisible() and #textures==before+13)
-assert(textures[before+2].texture==7540085)
+assert(S.InstanceFloorVisible() and #textures==before+12)
+assert(textures[before+1].texture==7540085)
 S.HideInstanceFloor(true)
 assert(not S.InstanceFloorVisible() and not textures[before+1].texture)
 assert(S.ShowInstanceFloor(3065,"party","The Hall of Thanes"))
-assert(#textures==before+35 and textures[before+35].texture)
+assert(#textures==before+34 and textures[before+34].texture)
 S.HideInstanceFloor(true)
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(#textures==before+35 and not textures[before+35].texture and not textures[before+35].shown)
+assert(#textures==before+34 and not textures[before+34].texture and not textures[before+34].shown)
 S.HideInstanceFloor(true)
 C_UIFileAsset.IsKnownFile=function(id)return id~=7540085 end
 assert(not S.SelectInstanceFloor(3039,"party"))
@@ -165,65 +164,46 @@ C_UIFileAsset.IsLooseFile=function()return true end
 assert(not S.SelectInstanceFloor(3039,"party"))
 print("Nine Forever minimap references, lazy pool and missing asset fail-closed tests passed")
 
--- Full illustration automatically starts markers on its calibrated inset.
+-- All dungeon references render on one full-size paper with automatic markers.
 C_UIFileAsset.IsLooseFile=function()return false end
-local stops,starts=0,0
+local starts=0
 local lastFloor,lastPaper,lastBase
-S.StopFloorMarkers=function()stops=stops+1 end
 S.StartFloorMarkers=function(paper,status,id,floor,base)
     starts=starts+1; lastFloor,lastPaper,lastBase=floor,paper,base
-    assert(id==3039)
 end
-allowIllustration=true
-local art,tile=textures[before+1],textures[before+2]
-local s0=starts
-local insetStart=#textures
+local tile=textures[before+1]
+local countBefore=#textures
 assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
-assert(art.texture=="Interface\\AddOns\\SepulcherMaps\\KroldokIllustrated.blp" and art.shown and starts==s0+1 and not tile.shown)
-assert(lastBase=="Illustration · live reference" and lastFloor==S.InstanceMinimapData[3039][1])
-assert(#textures==insetStart+12)
-local insetTile=textures[insetStart+1]
-assert(insetTile.texture==7540085 and insetTile.shown)
-local insetPaper=lastPaper
-assert(S.ToggleInstanceIllustration())
-assert(starts==s0+2 and lastBase=="Minimap reference 1/1" and not art.shown and not insetTile.shown and not insetTile.texture)
-assert(lastFloor.positionMap==2548 and lastPaper~=insetPaper)
-assert(tile.texture==7540085 and tile.color[3]==1)
+assert(starts==1 and lastBase=="Minimap reference 1/1" and lastFloor==S.InstanceMinimapData[3039][1])
+assert(lastFloor.positionMap==2548 and tile.texture==7540085 and tile.shown)
+assert(#textures==countBefore and not S.ToggleInstanceIllustration)
 local fullPaper=lastPaper
-assert(S.ToggleInstanceIllustration())
-assert(art.shown and starts==s0+3 and lastPaper==insetPaper and insetTile.shown and not tile.shown)
-assert(#textures==insetStart+12)
 local function near(a,b)return math.abs(a-b)<.00001 end
+assert(near(fullPaper.width,600) and near(fullPaper.height,400))
 viewport:SetSize(300,600); viewport.scripts.OnSizeChanged()
-assert(near(insetPaper.width/insetPaper.height,1002/668))
+assert(near(fullPaper.width,300) and near(fullPaper.height,200))
 viewport:SetSize(600,400); viewport.scripts.OnSizeChanged()
-GetCursorPosition=function()return 300,200 end
 viewport.scripts.OnMouseWheel(viewport,1)
 assert(viewport.h>0 or viewport.v>0)
-assert(lastPaper==insetPaper and near(insetPaper.width/insetPaper.height,1002/668))
+assert(lastPaper==fullPaper and near(fullPaper.width/fullPaper.height,1002/668))
 viewport.scripts.OnMouseWheel(viewport,-1)
 assert(near(viewport.h,0) and near(viewport.v,0))
 S.HideInstanceFloor(true)
-assert(not art.shown and not art.texture and not insetTile.shown and not insetTile.texture and not S.InstanceFloorVisible())
+assert(not tile.shown and not tile.texture and not S.InstanceFloorVisible())
 C_UIFileAsset.IsKnownFile=function()return false end
-local n=starts
-assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and art.shown and starts==n and not insetTile.shown)
-assert(not S.ToggleInstanceIllustration() and art.shown and starts==n)
-S.HideInstanceFloor(true)
-allowIllustration=false
-assert(not S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold"))
+assert(not S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and starts==1)
 C_UIFileAsset.IsKnownFile=function()return true end
-assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and not art.shown and starts==n+1 and lastPaper==fullPaper)
-S.HideInstanceFloor(true)
-allowIllustration=true; combat=true
-n=starts
-assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and art.shown and starts==n+1 and lastPaper==insetPaper)
+combat=true
+assert(S.ShowInstanceFloor(3039,"party","Krol'dok Stronghold") and starts==2 and lastPaper==fullPaper)
+assert(tile.shown and #textures==countBefore)
 viewport.scripts.OnMouseWheel(viewport,1)
 assert(viewport.h>0 or viewport.v>0)
 viewport.scripts.OnMouseUp(viewport,"RightButton")
-assert(not S.InstanceFloorVisible() and not insetTile.shown)
+assert(not S.InstanceFloorVisible() and not tile.shown)
 gameID=36; id=10; best=11
 local native,instance=S.OpenPlayerDungeon(map)
 assert(not native and instance==36 and id==10)
+assert(S.ShowInstanceFloor(36,"party","The Deadmines") and starts==3 and lastPaper==fullPaper)
+S.HideInstanceFloor(true)
 combat=false
-print("Automatic calibrated inset, optional full reference, missing asset fallback and combat viewing passed")
+print("Single full-size reference, automatic markers, missing assets and combat viewing passed")

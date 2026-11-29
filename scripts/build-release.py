@@ -25,14 +25,9 @@ if re.search(r"^## Version:\s*(\S+)\s*$", toc, re.M).group(1) != addon:
 source = Path("selfupdate.go").read_text()
 if re.search(r'^const companionVersion = "([^"]+)"', source, re.M).group(1) != companion:
     raise SystemExit("Companion source version must equal release-request.json companion")
-# The owner-approved illustration is required for this version. Validate the
-# exact prepared asset rather than publishing a broken or substituted image.
-if addon != "0.1.0-alpha.5":
-    art = Path("SepulcherMaps/KroldokIllustrated.blp")
-    if not art.is_file():
-        raise SystemExit("KroldokIllustrated.blp must be present before publishing")
-    if hashlib.sha256(art.read_bytes()).hexdigest() != "b4e0da1fcbb60643c01b530b9cfc851d5c6b64d29ef413ba1e9cfec13a63cd08":
-        raise SystemExit("Krol'dok illustration SHA-256 mismatch")
+# The uncalibrated illustration was retired; do not ship unused art.
+if Path("SepulcherMaps/KroldokIllustrated.blp").exists():
+    raise SystemExit("Retired dungeon illustration must not be packaged")
 out = Path("dist")
 out.mkdir(exist_ok=True)
 package = out / f"SepulcherMaps-v{addon}.zip"
