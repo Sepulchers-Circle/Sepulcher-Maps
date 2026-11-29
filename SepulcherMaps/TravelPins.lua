@@ -1,7 +1,14 @@
 local _, S = ...
 local pins, records = {}, {}
 local cachedMap, cachedSettings
-local PIN_SIZE, ICON_SIZE, RING_SIZE, CLUSTER_SPACING = 42, 29, 36, 40
+local presets = {
+    small={hit=34,icon=23,ring=29,spacing=32,font=.8},
+    medium={hit=42,icon=29,ring=36,spacing=40,font=1},
+    large={hit=50,icon=35,ring=44,spacing=49,font=1.2},
+}
+local function preset()
+    return presets[S.db and S.db.travelPinSize or "medium"] or presets.medium
+end
 -- TravelRing.tga is 32x32 with a one-pixel transparent border on each side.
 local RING_INSET = 1/32
 local function safe(v) return not issecretvalue or not issecretvalue(v) end
@@ -158,9 +165,21 @@ function S.HideTravelPins()
     for _,p in ipairs(pins) do hide(p) end
     cachedMap,cachedSettings=nil,nil; records={}
 end
-local function add(kind,x,y,title,detail,dungeons)
-    if S.Point(x,y) then records[#records+1]={kind=kind,x=x,y=y,title=title,detail=detail,dungeons=dungeons} end
+local function add(kind,x,y,title,detail,dungeons,faction)
+    if S.Point(x,y) then records[#records+1]={kind=kind,x=x,y=y,title=title,detail=detail,dungeons=dungeons,faction=faction} end
 end
+-- Only homogeneous transport groups get faction color. Mixed groups retain gold.
+local transportKinds={boat=true,zeppelin=true,airship=true,tram=true}
+function S.TravelGroupFaction(group)
+    local faction
+    for _,r in ipairs(group.items or {}) do
+        if not transportKinds[r.kind] or (r.faction~="Alliance" and r.faction~="Horde") then return "Neutral" end
+        if faction and faction~=r.faction then return "Neutral" end
+        faction=r.faction
+    end
+    return faction or "Neutral"
+end
+local factionColors={Alliance={.28,.62,1},Horde={1,.25,.25}}
 local nativeHooks=setmetatable({}, {__mode="k"})
 local function journal(id)
     return C_EncounterJournal and invoke(C_EncounterJournal.GetInstanceForGameMap,id)
@@ -215,7 +234,7 @@ function S.OpenTravelGroup(group,owner)
         if S.Number(w) and S.Number(h) and S.Number(z) and w>0 and h>0 and z>0 then
             local id=S.map:GetMapID()
             local links=C_Map and invoke(C_Map.GetMapLinksForMap,id)
-            cities=S.TravelMapChoices(group,w*z,h*z,44,links,id)
+            cities=S.TravelMapChoices(group,w*z,h*z,math.max(44,preset().spacing),links,id)
         end
     end
     if #list==1 and #cities==0 then open(list[1]); return end
@@ -325,7 +344,7 @@ local function collect(id)
     if S.db.transportPins then
         for _,v in ipairs(S.TravelStops) do
             local x,y=S.TravelProject(id,v[5],v[6],v[7],v.map)
-            if x then add(v[1],x,y,labels[v[1]]..": "..v[2],"Goes to: "..v[3].."\nIntended faction: "..v[4]) end
+            if x then add(v[1],x,y,labels[v[1]]..": "..v[2],"Goes to: "..v[3].."\nIntended faction: "..v[4],nil,v[4]) end
         end
     end
     if S.db.entrancePins then
@@ -358,13 +377,14 @@ function S.GroupTravelRecords(items,w,h,spacing)
 end
 function S.TravelPinGeometry(w,h,z,x,y)
     if not S.Number(w) or not S.Number(h) or not S.Number(z) or w<=0 or h<=0 or z<=0 or not S.Point(x,y) then return end
-    return w*x,-h*y,PIN_SIZE/z,ICON_SIZE/z,1/z,RING_SIZE/z
+    local size=preset()
+    return w*x,-h*y,size.hit/z,size.icon/z,size.font/z,size.ring/z
 end
 local function acquire(index)
     if pins[index] then return pins[index] end
     local canvas=S.map:GetCanvas()
     local pin=CreateFrame("Button",nil,canvas)
-    pin:SetSize(PIN_SIZE,PIN_SIZE); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
+    pin:SetSize(presets.medium.hit,presets.medium.hit); pin:SetFrameLevel(canvas:GetFrameLevel()+18)
     pin:EnableMouse(true)
     pin:RegisterForClicks("LeftButtonUp")
     pin:SetScript("OnClick",function(self,button)
@@ -374,8 +394,8 @@ local function acquire(index)
         end
     end)
     if pin.SetPropagateMouseMotion then pin:SetPropagateMouseMotion(true) end
-    local bg=pin:CreateTexture(nil,"BACKGROUND"); bg:SetPoint("CENTER",pin,"CENTER"); bg:SetTexture("Interface\\AddOns\\SepulcherMaps\\TravelRing.tga"); bg:SetTexCoord(RING_INSET,1-RING_INSET,RING_INSET,1-RING_INSET); bg:SetSize(RING_SIZE,RING_SIZE); bg:SetAlpha(1); pin.ring=bg
-    local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER",pin,"CENTER"); tex:SetSize(ICON_SIZE,ICON_SIZE); pin.icon=tex
+    local bg=pin:CreateTexture(nil,"BACKGROUND"); bg:SetPoint("CENTER",pin,"CENTER"); bg:SetTexture("Interface\\AddOns\\SepulcherMaps\\TravelRing.tga"); bg:SetTexCoord(RING_INSET,1-RING_INSET,RING_INSET,1-RING_INSET); bg:SetSize(presets.medium.ring,presets.medium.ring); bg:SetAlpha(1); pin.ring=bg
+    local tex=pin:CreateTexture(nil,"ARTWORK"); tex:SetPoint("CENTER",pin,"CENTER"); tex:SetSize(presets.medium.icon,presets.medium.icon); pin.icon=tex
     local letter=pin:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); letter:SetPoint("CENTER"); pin.letter=letter
     pin:SetScript("OnEnter",function(self)
         if S.Blocked() or not self.group then return end
@@ -398,7 +418,7 @@ local function paint()
     local canvas=m:GetCanvas(); local z=m:GetCanvasScale()
     local w,h=canvas:GetSize()
     if not S.Number(z) or z<=0 or not S.Number(w) or not S.Number(h) or w<=0 or h<=0 then S.HideTravelPins(); return end
-    local groups=S.GroupTravelRecords(records,w*z,h*z,CLUSTER_SPACING)
+    local groups=S.GroupTravelRecords(records,w*z,h*z,preset().spacing)
     local id=m:GetMapID()
     local links=C_Map and invoke(C_Map.GetMapLinksForMap,id)
     for i,g in ipairs(groups) do
@@ -409,6 +429,17 @@ local function paint()
             pin:SetPropagateMouseClicks(#S.TravelDungeonChoices(g)==0)
         end
         local kind=#g.items>1 and "cluster" or g.items[1].kind
+        local color=factionColors[S.TravelGroupFaction(g)]
+        -- Desaturate the original gold artwork before tinting it; reset pooled
+        -- textures to original gold for shared, mixed and non-transport groups.
+        pin.ring:SetDesaturated(color~=nil)
+        if color then
+            pin.ring:SetVertexColor(unpack(color))
+            pin.letter:SetTextColor(unpack(color))
+        else
+            pin.ring:SetVertexColor(1,1,1)
+            pin.letter:SetTextColor(1,.82,0)
+        end
         pin.icon:SetTexture(nil); pin.icon:Hide(); pin.letter:Hide()
         local atlas=kind=="flight" and g.items[1].atlas or atlases[kind]
         local info=atlas and C_Texture and invoke(C_Texture.GetAtlasInfo,atlas)
@@ -422,7 +453,7 @@ local function paint()
         pin:SetScale(1); pin:SetSize(size,size); pin.ring:SetSize(ringSize,ringSize)
         if S.MapPinLevel then
             local level=S.MapPinLevel(m,"PIN_FRAME_LEVEL_DUNGEON_ENTRANCE")
-            if #S.TravelDungeonChoices(g)>0 and MenuUtil and #S.TravelMapChoices(g,w*z,h*z,44,links,id)>0 then
+            if #S.TravelDungeonChoices(g)>0 and MenuUtil and #S.TravelMapChoices(g,w*z,h*z,math.max(44,preset().spacing),links,id)>0 then
                 level=math.max(level,S.MapPinLevel(m,"PIN_FRAME_LEVEL_MAP_LINK")+1)
             end
             pin:SetFrameLevel(level)

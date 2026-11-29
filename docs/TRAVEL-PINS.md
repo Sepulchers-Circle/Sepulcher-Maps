@@ -11,3 +11,6 @@ All nine new dungeon entries already existed in the dataset; map-local coordinat
 
 ## Alpha 3 — Zone and city marker continuity
 Direct world-coordinate conversion may return an ancestor or no position for a zone even when the continent projection works. Reuse the public normalized continent position of the static landmark and invert native map rectangles along the selected zone/city's parent chain. Map-local entries can project to an ancestor or a contained child. Reject unrelated continents, degenerate rectangles, and out-of-bounds results instead of clamping or guessing. The feature does not read player coordinates. Tests model direct conversion failure, ancestor results, nested maps, world overview and out-of-bounds rejection. Live client rectangle coverage and exact alignment remain unverified.
+
+## Unreleased — marker sizing and transport factions
+Small/Medium/Large max glyph sizes 23/29/35, rings 29/36/44 and cluster spacing 32/40/49. Saved selection defaults to Medium; changes apply immediately without changing map positions. Transport markers use blue Alliance, red Horde or original gold for neutral routes; mixed clusters stay gold. Native glyph artwork and Blizzard pins remain unchanged. Faction is an intended-access hint, not a restriction. In-game verification pending.

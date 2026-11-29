@@ -1,6 +1,6 @@
 local NAME, S = ...
 local defaults = { smoothZoom = true,
-    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true, transportPins = true, flightPins = true, entrancePins = true, floorMarkers = true, floorPartyMarkers = false }
+    movable = true, waypoints = true, opacity = 1, zoneLevels = true, instanceFloors = true, transportPins = true, travelPinSize = "medium", flightPins = true, entrancePins = true, floorMarkers = true, floorPartyMarkers = false }
 function S.Number(n)
     return (not issecretvalue or not issecretvalue(n)) and type(n) == "number" and n == n and n > -math.huge and n < math.huge
 end
@@ -41,6 +41,7 @@ local function initializeDB()
     for key, value in pairs(defaults) do
         if type(S.db[key]) ~= type(value) then S.db[key] = value end
     end
+    if S.db.travelPinSize ~= "small" and S.db.travelPinSize ~= "medium" and S.db.travelPinSize ~= "large" then S.db.travelPinSize = "medium" end
     if not S.Number(S.db.opacity) then S.db.opacity = 1 end
     S.db.opacity = math.max(.55,math.min(1,S.db.opacity))
     -- Migrate: never save map zoom/pan, only window geometry.

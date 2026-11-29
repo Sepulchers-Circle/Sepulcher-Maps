@@ -7,6 +7,9 @@ local function widget()
     function f:SetPoint(...) self.point={...} end
     function f:SetSize(w,h) self.width,self.height=w,h end
     function f:SetTexCoord(...) self.coords={...} end
+    function f:SetDesaturated(v) self.desaturated=v end
+    function f:SetVertexColor(...) self.color={...} end
+    function f:SetTextColor(...) self.color={...} end
     function f:SetFrameLevel(v) self.level=v end
     function f:GetFrameLevel() return self.level or 1 end
     function f:Show() self.shown=true end
@@ -57,6 +60,14 @@ local px,py=pin.point[4],pin.point[5]
 zoom=2; S.RefreshTravelPins()
 assert(pin.ring.width==18 and pin.icon.width==14.5 and pin.point[4]==px and pin.point[5]==py)
 zoom=1; S.RefreshTravelPins()
+S.db.travelPinSize="small"; S.RefreshTravelPins()
+assert(pin.ring.width==29 and pin.icon.width==23 and pin.width==34)
+assert(pin.point[4]==px and pin.point[5]==py)
+S.db.travelPinSize="large"; S.RefreshTravelPins()
+assert(pin.ring.width==44 and pin.icon.width==35 and pin.width==50)
+zoom=2; S.RefreshTravelPins()
+assert(pin.ring.width==22 and pin.icon.width==17.5 and pin.point[4]==px and pin.point[5]==py)
+zoom=1; S.db.travelPinSize="medium"; S.RefreshTravelPins()
 C_TaxiMap.GetTaxiNodesForMap=function()return {}end;S.RefreshTravelPins(true);assert(frames[1].group.items[1].title=='Fallback')
 local group={x=.3,y=.4,items={{x=.3,y=.4,dungeons={{70,'Dungeon',false}}}}}
 local choices=S.TravelMapChoices(group,1000,600,44,{{linkedUiMapID=43,name='City',position=CreateVector2D(.31,.4)}},42)
@@ -67,5 +78,13 @@ function map:SetMapID(id) selected=id end
 MenuUtil={CreateContextMenu=function(owner,build)build(owner,{CreateTitle=function()end,CreateButton=function(_,name,cb)if name=='City — map' then cb() end end})end}
 S.OpenTravelGroup(group,{});assert(selected==43)
 local x,y,size,icon,font,ring=S.TravelPinGeometry(1000,600,2,.25,.75);assert(x==250 and y==-450 and size==21 and icon==14.5 and font==.5 and ring==18)
-S.db.flightPins=false;S.RefreshTravelPins(true);assert(not frames[1].shown)
+S.db.flightPins=false;S.db.transportPins=true
+S.TravelStops={{"boat","Port","Destination","Alliance",nil,.3,.4,map=42}}
+S.RefreshTravelPins(true)
+assert(pin.ring.desaturated and pin.ring.color[3]==1 and pin.ring.color[1]==.28 and pin.letter.color[3]==1)
+S.TravelStops[1][4]="Horde"; S.RefreshTravelPins(true)
+assert(pin.ring.desaturated and pin.ring.color[1]==1 and pin.ring.color[2]==.25)
+S.TravelStops[1][4]="Neutral"; S.RefreshTravelPins(true)
+assert(not pin.ring.desaturated and pin.ring.color[1]==1 and pin.ring.color[2]==1 and pin.ring.color[3]==1)
+S.db.transportPins=false;S.RefreshTravelPins(true);assert(not frames[1].shown)
 print('Alpha 15 global managed levels, native flight deduplication, static fallback, faction/class filter, city choices, zoom geometry and toggle passed')

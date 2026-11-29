@@ -112,3 +112,18 @@ assert(bx==ax and by==ay and s2*2==42 and i2*2==29 and f2*2==1 and r2*2==36)
 assert(not S.TravelPinGeometry(1000,600,0,.25,.75))
 assert(#S.GroupTravelRecords({{x=.1,y=.1},{x=.139,y=.1}},1000,600,40)==1)
 assert(#S.GroupTravelRecords({{x=.1,y=.1},{x=.141,y=.1}},1000,600,40)==2)
+
+-- Size selection scales all marker geometry, with safe migration fallback.
+for _,v in ipairs({{"small",34,23,29,.8},{"medium",42,29,36,1},{"large",50,35,44,1.2},{"invalid",42,29,36,1}}) do
+    S.db.travelPinSize=v[1]
+    local x,y,hit,icon,font,ring=S.TravelPinGeometry(1000,600,2,.25,.75)
+    assert(x==250 and y==-450 and hit*2==v[2] and icon*2==v[3] and ring*2==v[4] and font*2==v[5])
+end
+local function rec(kind,faction) return {kind=kind,faction=faction} end
+local alliance,horde=rec("boat","Alliance"),rec("zeppelin","Horde")
+assert(S.TravelGroupFaction({items={alliance,rec("tram","Alliance")}})=="Alliance")
+assert(S.TravelGroupFaction({items={horde,rec("airship","Horde")}})=="Horde")
+assert(S.TravelGroupFaction({items={alliance,horde}})=="Neutral")
+assert(S.TravelGroupFaction({items={rec("boat","Neutral")}})=="Neutral")
+assert(S.TravelGroupFaction({items={horde,rec("dungeon",nil)}})=="Neutral")
+assert(S.TravelGroupFaction({items={rec("boat",nil)}})=="Neutral")

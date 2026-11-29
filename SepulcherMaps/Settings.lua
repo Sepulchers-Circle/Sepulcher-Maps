@@ -1,7 +1,7 @@
 local _, S = ...
 function S.InitSettings()
     local panel=CreateFrame("Frame",nil,S.map,"BackdropTemplate")
-    panel:SetSize(242,515); panel:SetPoint("TOPRIGHT",S.toolbar,"BOTTOMRIGHT",0,-4)
+    panel:SetSize(242,543); panel:SetPoint("TOPRIGHT",S.toolbar,"BOTTOMRIGHT",0,-4)
     panel:SetFrameLevel(math.max(S.toolbar:GetFrameLevel()+10,S.instanceFloorPanel and S.instanceFloorPanel:GetFrameLevel()+10 or 0)); panel:EnableMouse(true)
     panel:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=14,insets={left=3,right=3,top=3,bottom=3}})
     panel:SetBackdropColor(.09,.065,.04,.98); panel:SetBackdropBorderColor(.67,.51,.29,1)
@@ -27,16 +27,31 @@ function S.InitSettings()
         S.db.opacity=math.max(.55,math.min(1,S.db.opacity+amount)); S.Apply()
     end
     down:SetScript("OnClick",function() change(-.05) end); up:SetScript("OnClick",function() change(.05) end)
-    local reset=S.Button(panel,"Reset layout",110); reset:SetPoint("TOPLEFT",12,-336)
+    local sizeLabel=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); sizeLabel:SetPoint("TOPLEFT",13,-338); sizeLabel:SetText("Icons")
+    local sizeButtons={}
+    local previous
+    for _,entry in ipairs({{"small","Small",48},{"medium","Medium",66},{"large","Large",48}}) do
+        local key,label,width=entry[1],entry[2],entry[3]
+        local button=S.Button(panel,label,width)
+        if previous then button:SetPoint("LEFT",previous,"RIGHT",3,0) else button:SetPoint("TOPLEFT",60,-333) end
+        button:SetScript("OnClick",function()
+            if S.Blocked() or S.db.travelPinSize==key then return end
+            S.db.travelPinSize=key
+            S.SyncSettings()
+            S.RefreshTravelPins()
+        end)
+        sizeButtons[key]=button; previous=button
+    end
+    local reset=S.Button(panel,"Reset layout",110); reset:SetPoint("TOPLEFT",12,-364)
     reset:SetScript("OnClick",function()
         if S.Blocked() then return end
         S.db.size,S.db.position=nil,nil; S.ResetLayout()
     end)
-    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText("0.1.3-alpha.16  |  Forever")
-    local updateTitle=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); updateTitle:SetPoint("TOPLEFT",12,-372); updateTitle:SetText("Update Companion")
-    local updateText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); updateText:SetPoint("TOPLEFT",12,-390); updateText:SetWidth(218); updateText:SetJustifyH("LEFT"); updateText:SetWordWrap(true)
-    local checked=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); checked:SetPoint("TOPLEFT",12,-438); checked:SetWidth(218); checked:SetJustifyH("LEFT")
-    local checkUpdate=S.Button(panel,"Check",95); checkUpdate:SetPoint("TOPLEFT",12,-459)
+    local version=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); version:SetPoint("BOTTOMLEFT",12,9); version:SetText(((C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("SepulcherMaps","Version")) or "0.1.3-alpha.17").."  |  Forever")
+    local updateTitle=panel:CreateFontString(nil,"OVERLAY","GameFontNormal"); updateTitle:SetPoint("TOPLEFT",12,-400); updateTitle:SetText("Update Companion")
+    local updateText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); updateText:SetPoint("TOPLEFT",12,-418); updateText:SetWidth(218); updateText:SetJustifyH("LEFT"); updateText:SetWordWrap(true)
+    local checked=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall"); checked:SetPoint("TOPLEFT",12,-466); checked:SetWidth(218); checked:SetJustifyH("LEFT")
+    local checkUpdate=S.Button(panel,"Check",95); checkUpdate:SetPoint("TOPLEFT",12,-487)
     local installUpdate=S.Button(panel,"Queue update",117); installUpdate:SetPoint("LEFT",checkUpdate,"RIGHT",5,0)
     local function syncUpdate()
         local u=S.updateStatus or {}
@@ -50,7 +65,7 @@ function S.InitSettings()
         if S.Blocked() then return end
         local now=GetServerTime and GetServerTime() or time()
         SepulcherMapsUpdateRequest=action..":"..tostring(math.floor(now))
-        updateText:SetText(action=="install" and "Update requested. Log out, close WoW, then run the companion." or "Check requested. /reload saves it; open the companion or click Check for updates.")
+        updateText:SetText(action=="install" and "Update requested. Log out, close WoW, then run the companion." or "Check requested. /reload saves it; open the companion and click Check for updates.")
         S.Print("Request saved on logout or /reload. The companion handles GitHub access.")
     end
     checkUpdate:SetScript("OnClick",function() request("check") end)
@@ -59,6 +74,9 @@ function S.InitSettings()
     S.settings=panel
     S.SyncSettings=function()
         for k,check in pairs(checks) do check:SetChecked(S.db[k]) end
+        for key,button in pairs(sizeButtons) do
+            if key==S.db.travelPinSize then button:LockHighlight() else button:UnlockHighlight() end
+        end
         opacity:SetText(("Map opacity: %d%%"):format(math.floor(S.db.opacity*100+.5)))
     end
     S.settingsButton:SetScript("OnClick",function() if not S.Blocked() then panel:SetShown(not panel:IsShown()) end end)
