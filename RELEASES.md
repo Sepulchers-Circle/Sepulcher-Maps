@@ -59,3 +59,6 @@ Full available illustrations open by default, with calibrated Navigation and Ref
 
 ## Maps Alpha 21 — automatic dungeon tracking
 Illustrated maps automatically start tracking on a calibrated native-reference inset where available, with an optional full-size Reference view. No Navigation mode or diagnostic command is required. Unregistered paintings are not used as positional geometry. Feature CI passed; release CI and in-game player-arrow visibility remain to be verified. Companion unchanged.
+
+## Maps Alpha 22 — single full-size dungeon map
+Retire the uncalibrated illustration and inset, including the unused BLP. Use native dungeon maps or validated full-size native reference geometry with automatic player tracking and combat-safe presentation. No mode switch or diagnostic command needed. Feature regression CI passed (46268234562); release CI and live player visibility still require verification. Companion unchanged. Owner approved publication.
