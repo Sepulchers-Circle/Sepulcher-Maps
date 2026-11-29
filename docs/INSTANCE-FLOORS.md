@@ -57,5 +57,5 @@ The full-size reference supports data-driven numbered boss markers for exact dun
 ## Alpha 25 — grouped dungeon wing choices
 Nine explicit wing choices carry stable keys through the entrance menu and open only their own ordered source-verified floors. Dire Maul East 239–240, West 236–238, North 235; Scarlet Monastery 302–305 individually; Lower Blackrock Spire 250–255 and Upper Blackrock Spire distinct rebuilt source reference IDs 1002295–1002297 (not real UI map IDs). Generic journal fallback is intentionally disabled for explicit wing choices. Upper Blackrock’s existing stadium boss dataset follows its matching rebuilt reference; live position calibration for these synthetic floors is not implied. Missing assets report unavailability instead of opening another wing.
 
-## Unreleased — missing public map identity fallback
+## Alpha 26 — missing public map identity fallback
 Single-floor dungeons with a verified bundled real UI map identity can request the native display-only player arrow even when the current player/minimap map IDs are unavailable. No coordinates are read on this path; the client controls visibility and conflicting metadata or ambiguous multi-floor identity prevents fallback. Zul’Farrak and all other eligible single-floor references use the same path. Live verification is required.
