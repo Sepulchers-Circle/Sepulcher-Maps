@@ -1,5 +1,6 @@
 local S={}
 function S.Number(x)return type(x)=="number" and x==x and x<math.huge and x>-math.huge end
+function S.Point(x,y)return S.Number(x) and S.Number(y) and x>=0 and x<=1 and y>=0 and y<=1 end
 S.ViewBlocked=function()return S.Blocked() end
 S.Blocked=function()return false end
 local current=70

@@ -65,3 +65,6 @@ Retire the uncalibrated illustration and inset, including the unused BLP. Use na
 
 ## Maps Alpha 23 — numbered boss markers
 Six owner-confirmed approximate Krol’dok encounter locations, reusable floor-specific dataset and renderer, hover details, shared icon sizes and visibility toggle. Defeat status only from readable successful encounter events in the current visit. No position guesses or restricted-data access. Owner approved publication; release gated on full CI, live verification required. Companion unchanged.
+
+## Maps Alpha 24 — expanded dungeon coverage and compact markers
+198 additional Forever encounter markers on 56 matched floors across 24 additional instance IDs. Smaller custom travel/entrance/flight and boss pins, optional opposite-faction transport/flight markers (off by default). Generalized player tracking with 45 exact legacy UI map identities and 15 new static affine references, subject to public coordinate availability and floor identity. Scope includes all Classic-origin and new dungeons present in Forever; unmatched floor layouts and unavailable positions remain unsupported. Feature CI passed for boss expansion; calibration CI initially failed because the synthetic test fixture omitted S.Point, now corrected. Full release CI and live dungeon validation remain required. Companion unchanged. Owner approved publication.

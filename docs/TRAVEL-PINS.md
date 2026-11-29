@@ -18,5 +18,5 @@ Small/Medium/Large max glyph sizes 23/29/35, rings 29/36/44 and cluster spacing 
 ## Alpha 20 — combat presentation
 Static custom markers and permitted dungeon entrance actions remain visible in combat. Native map mutation and new native pin hooks are deferred. Waypoint locations remain visible; walking route providers pause until combat ends. Edit Mode still suspends custom presentation.
 
-## Unreleased — compact icons and faction visibility
+## Alpha 24 — compact icons and faction visibility
 Custom travel, flight and dungeon entrance pins are substantially smaller (12/16/20 glyph, 16/20/24 ring). Boss pins 14/18/22. Opposite-faction custom transport and fallback flight markers are hidden by default, configurable via Settings. Neutral routes remain visible. Native Blizzard and live player markers unchanged.

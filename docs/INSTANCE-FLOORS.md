@@ -48,8 +48,8 @@ The owner rejected the inset design and retired the uncalibrated painting. All d
 ## Alpha 23 — numbered boss pins
 The full-size reference supports data-driven numbered boss markers for exact dungeon/floor identities. Krol’dok’s six approximate points were accepted by the owner from the Option A preview. Main encounters are red/gold, Toof’s bridge event is gold. Hover shows encounter name and approximate location. Existing icon size setting and a dedicated boss-marker toggle control appearance. Known successful encounter-end notifications can grey the matching name for the current visit only; unknown state remains normal, and re-entry/reload resets state. No changes to native maps, restricted player positioning, or combat guards. Other floors receive pins only when their datasets are verified and added.
 
-## Unreleased — Forever-only boss expansion
+## Alpha 24 — Forever-only boss expansion
 198 additional approximate boss locations on 56 supported floors across 24 instance IDs. Data is floor-specific and validated against Forever encounter metadata and identical existing reference art. No guessed missing floors; see DUNGEON-BOSS-DATA.md. Native Blizzard map pins remain untouched.
 
-## Unreleased — global player marker calibration
+## Alpha 24 — global player marker calibration
 45 legacy reference floors now carry exact source-verified public UI map identities. When current dungeon map identity matches, absent client art metadata no longer prevents calibration; conflicting art still fails closed. 15 new-dungeon reference floors carry exact matching static source affine coefficients. Single-floor maps may use public static map-corner conversion only when the world ID equals the actual instance, the current map is dungeon/micro and the corner transform validates. Rotated maps cannot use a native display-only arrow and require readable normalized coordinates; stacked floors need exact floor identity. Krol’dok’s working calibration is unchanged. No promise that Forever exposes sufficient data in every dungeon. Generic /sm player diagnostics report each candidate floor; no command required to activate tracking.
