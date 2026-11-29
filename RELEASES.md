@@ -53,3 +53,6 @@ Krol’dok defaults to native reference geometry with warm styling and shared ca
 
 ## Legacy release cleanup
 Owner approved removal of the 21 published Maps alpha releases older than v0.1.3-alpha.17. The publish workflow retires only their recorded release IDs after validation and after confirming Alpha 17–19 and current companion remain published, then regenerates the release index. Source tags and commit history are retained, including v0.1.0-alpha.5 required for the companion bootstrap; all companion releases remain untouched. Retired release ZIPs are no longer available through GitHub Releases. This is a fixed, idempotent cleanup, not a rolling deletion policy.
+
+## Maps Alpha 20 — combat presentation and illustration priority
+Full available illustrations open by default, with calibrated Navigation and Reference modes available. Addon-owned dungeon views, static markers, floor navigation and waypoint markers remain available in combat; protected native window changes and walking route providers remain guarded. Uncalibrated artwork does not show live player markers. Feature CI passed; release CI and in-game combat verification remain required. Companion unchanged.

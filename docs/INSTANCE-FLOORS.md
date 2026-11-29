@@ -36,5 +36,5 @@ The native Classic GroupMembersPin uses `Interface\\WorldMap\\WorldMapArrow`, un
 ## Alpha 19 — calibrated illustrated navigation
 The regenerated painting still differs in landmark topology and cannot honestly be assigned the reference crop. Default Krol’dok navigation now renders the identical calibrated client tiles with warm color treatment and a gold border. Illustration and Reference use the same normalized geometry, marker renderer, map 2548 and verified corner calibration; the existing painting is retained in an explicitly untracked Artwork mode. Cycle Illustration → Reference → Artwork → Illustration. If native tiles are unavailable, Artwork may open without markers. No new generated raster is installed or represented as calibrated. Live marker availability still depends on the client and requires testing.
 
-## Unreleased — illustration-first combat presentation
+## Alpha 20 — illustration-first combat presentation
 Full illustration is again the default for supported floors, including during combat, and Navigation switches to exact calibrated native geometry. Plain Reference remains selectable. Artwork without verified alignment never claims live position accuracy. Addon-owned floor views no longer close simply because combat begins; native map mutations remain guarded. Public instance identity and marker visibility restrictions still apply.
